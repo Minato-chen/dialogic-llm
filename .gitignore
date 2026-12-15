@@ -1,0 +1,17 @@
+# Godot & OS
+.godot/
+*.import
+*.log
+.DS_Store
+
+# Local host test project, bundled Dialogic, demo, tests, and local model weights
+/addons/dialogic/
+/demo/
+/tests/
+/models/
+/llm/
+/project.godot
+/character.dch
+/character.dch.uid
+/timeline.dtl
+/timeline.dtl.uid

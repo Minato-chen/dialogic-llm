@@ -1,0 +1,110 @@
+@tool
+class_name DialogicLLMChatEvent
+extends DialogicEvent
+
+## Starts a local-LLM free chat session with a character.
+## Automatically falls back to `fallback_text` when LLM is disabled or unavailable.
+
+@export var character: DialogicCharacter = null
+@export var opening_line: String = ""
+@export var fallback_text: String = "今天挺忙的，改天再聊吧。"
+@export var max_turns: int = -1
+@export var extra_context: String = ""
+
+var character_identifier: String = "":
+	get:
+		if character and not "{" in character_identifier:
+			var identifier := character.get_identifier()
+			if not identifier.is_empty():
+				return identifier
+		return character_identifier
+	set(value):
+		character_identifier = value
+		character = DialogicResourceUtil.get_character_resource(value)
+
+
+#region EXECUTION
+################################################################################
+
+func _execute() -> void:
+	if character == null and not character_identifier.is_empty():
+		character = DialogicResourceUtil.get_character_resource(character_identifier)
+
+	var llm_subsystem := dialogic.get_subsystem("LLMChat")
+	if llm_subsystem == null:
+		push_warning("[DialogicLLM] LLMChat subsystem is not registered.")
+		finish()
+		return
+
+	if not llm_subsystem.session_finished.is_connected(_on_session_finished):
+		llm_subsystem.session_finished.connect(_on_session_finished, CONNECT_ONE_SHOT)
+
+	llm_subsystem.start_chat_session(
+		character,
+		opening_line,
+		extra_context,
+		max_turns,
+		fallback_text
+	)
+
+
+func _on_session_finished(_reason: String) -> void:
+	finish()
+
+#endregion
+
+
+#region INITIALIZE
+################################################################################
+
+func _init() -> void:
+	event_name = "LLM Free Chat"
+	event_description = "Starts a constrained free-form chat using a local lightweight LLM, with automatic fallback when disabled."
+	set_default_color("Color6")
+	event_category = "Main"
+	event_sorting_index = 12
+
+#endregion
+
+
+#region SAVING / LOADING
+################################################################################
+
+func get_shortcode() -> String:
+	return "llm_chat"
+
+
+func get_shortcode_parameters() -> Dictionary:
+	return {
+		"character": {"property": "character_identifier", "default": "", "ext_file": true},
+		"opening": {"property": "opening_line", "default": ""},
+		"fallback": {"property": "fallback_text", "default": "今天挺忙的，改天再聊吧。"},
+		"max_turns": {"property": "max_turns", "default": -1},
+		"extra_context": {"property": "extra_context", "default": ""},
+	}
+
+#endregion
+
+
+#region EDITOR REPRESENTATION
+################################################################################
+
+func build_event_editor() -> void:
+	add_header_label("Free chat with")
+	add_header_edit("character_identifier", ValueType.DYNAMIC_OPTIONS, {
+		"file_extension": ".dch",
+		"mode": 2,
+		"suggestions_func": get_character_suggestions,
+		"placeholder": "Select Character",
+		"icon": load("res://addons/dialogic/Editor/Images/Resources/character.svg"),
+	})
+	add_body_edit("opening_line", ValueType.SINGLELINE_TEXT, {"left_text": "Opening Line:"})
+	add_body_edit("fallback_text", ValueType.SINGLELINE_TEXT, {"left_text": "Fallback Text (when LLM off):"})
+	add_body_edit("max_turns", ValueType.NUMBER, {"left_text": "Max Turns (-1 = global default, 0 = unlimited):", "mode": 2, "min": -1, "max": 50})
+	add_body_edit("extra_context", ValueType.MULTILINE_TEXT, {"left_text": "Extra Scene Context:"})
+
+
+func get_character_suggestions(search_text: String) -> Dictionary:
+	return DialogicUtil.get_character_suggestions(search_text, character, true, false, editor_node)
+
+#endregion

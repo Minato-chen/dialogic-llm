@@ -1,0 +1,72 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/dialogic_additions/DialogicLLM/dialogic/ui/llm_chat_input_bar.gd" id="1_script"]
+
+[node name="LLMChatInputBar" type="CanvasLayer"]
+layer = 50
+script = ExtResource("1_script")
+
+[node name="Anchor" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Margin" type="MarginContainer" parent="Anchor"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 104.0
+grow_horizontal = 2
+theme_override_constants/margin_left = 48
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_right = 48
+theme_override_constants/margin_bottom = 8
+
+[node name="Panel" type="PanelContainer" parent="Anchor/Margin"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="Anchor/Margin/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="HeaderRow" type="HBoxContainer" parent="Anchor/Margin/Panel/VBox"]
+layout_mode = 2
+
+[node name="StatusLabel" type="Label" parent="Anchor/Margin/Panel/VBox/HeaderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "自由对话模式"
+
+[node name="CharCountLabel" type="Label" parent="Anchor/Margin/Panel/VBox/HeaderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.75, 0.78, 0.85, 1)
+text = "0 / 120"
+
+[node name="HBox" type="HBoxContainer" parent="Anchor/Margin/Panel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="InputEdit" type="LineEdit" parent="Anchor/Margin/Panel/VBox/HBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "输入你想对 NPC 说的话，按回车发送..."
+
+[node name="SendButton" type="Button" parent="Anchor/Margin/Panel/VBox/HBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(88, 0)
+layout_mode = 2
+text = "发送"
+
+[node name="LeaveButton" type="Button" parent="Anchor/Margin/Panel/VBox/HBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(96, 0)
+layout_mode = 2
+text = "结束对话"

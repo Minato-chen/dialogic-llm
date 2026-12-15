@@ -1,0 +1,47 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/dialogic_additions/DialogicLLM/editor/settings_llm_chat.gd" id="1_script"]
+
+[node name="SettingsLLMChat" type="VBoxContainer"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 12
+script = ExtResource("1_script")
+short_info = "本地轻量大模型自由对话总开关与当前配置概览；完整参数与三层约束请在顶栏 LLM 工作台编辑。"
+
+[node name="EnabledCheck" type="CheckButton" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 0
+text = "默认启用本地 LLM 自由对话（关闭时全部回退为预设台词）"
+
+[node name="SummaryPanel" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="SummaryMargin" type="MarginContainer" parent="SummaryPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 10
+
+[node name="SummaryLabel" type="Label" parent="SummaryPanel/SummaryMargin"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "正在读取配置..."
+autowrap_mode = 3
+
+[node name="ActionRow" type="HBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="OpenWorkspaceButton" type="Button" parent="ActionRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "打开顶栏 LLM 工作台"

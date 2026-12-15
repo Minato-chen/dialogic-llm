@@ -1,0 +1,89 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/dialogic_additions/DialogicLLM/editor/character_section_llm.gd" id="1_script"]
+
+[node name="CharacterSectionLLM" type="VBoxContainer"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+script = ExtResource("1_script")
+
+[node name="GroupsRow" type="HBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="GroupsLabel" type="Label" parent="GroupsRow"]
+layout_mode = 2
+text = "所属分组"
+
+[node name="GroupOption" type="OptionButton" parent="GroupsRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+clip_text = true
+
+[node name="SummaryPanel" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="SummaryMargin" type="MarginContainer" parent="SummaryPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 6
+
+[node name="SummaryVBox" type="VBoxContainer" parent="SummaryPanel/SummaryMargin"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="PromptSummaryLabel" type="Label" parent="SummaryPanel/SummaryMargin/SummaryVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(160, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "总体设定：未填写"
+autowrap_mode = 3
+max_lines_visible = 2
+text_overrun_behavior = 3
+
+[node name="EntriesSummaryLabel" type="Label" parent="SummaryPanel/SummaryMargin/SummaryVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(160, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.82, 0.85, 0.9, 1)
+text = "自定义词条：0 条"
+autowrap_mode = 3
+
+[node name="MetaSummaryLabel" type="Label" parent="SummaryPanel/SummaryMargin/SummaryVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(160, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.66, 0.7, 0.76, 1)
+text = "结束语：继承全局 | 参数：默认继承"
+autowrap_mode = 3
+
+[node name="ActionsRow" type="HBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="OpenLlmEditButton" type="Button" parent="ActionsRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+tooltip_text = "自动保存当前角色，并跳转到顶部 LLM 选项卡编辑完整设定"
+text = "在 LLM 面板编辑"
+clip_text = true
+
+[node name="OpenLlmSandboxButton" type="Button" parent="ActionsRow"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "自动保存当前角色，并直接跳转到 LLM 选项卡试聊"
+text = "试聊"

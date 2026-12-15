@@ -1,0 +1,177 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/dialogic_additions/DialogicLLM/editor/constraint_block_editor.gd" id="1_script"]
+
+[node name="ConstraintBlockEditor" type="VBoxContainer"]
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 8
+script = ExtResource("1_script")
+
+[node name="BlockTabs" type="TabContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+current_tab = 0
+
+[node name="TabPrompt" type="VBoxContainer" parent="BlockTabs"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 8
+metadata/_tab_name = "总体设定"
+
+[node name="PromptHeader" type="HBoxContainer" parent="BlockTabs/TabPrompt"]
+layout_mode = 2
+
+[node name="PromptLabel" type="Label" parent="BlockTabs/TabPrompt/PromptHeader"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "总体设定（纯文本，支持 {Dialogic变量}，可留空）"
+clip_text = true
+
+[node name="PromptZoomButton" type="Button" parent="BlockTabs/TabPrompt/PromptHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "放大窗口专注编辑"
+text = "放大编辑"
+
+[node name="PromptEdit" type="TextEdit" parent="BlockTabs/TabPrompt"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 160)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+wrap_mode = 1
+placeholder_text = "输入整体世界观、语气或规则说明..."
+
+[node name="FarewellRow" type="HBoxContainer" parent="BlockTabs/TabPrompt"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="FarewellLabel" type="Label" parent="BlockTabs/TabPrompt/FarewellRow"]
+layout_mode = 2
+text = "默认结束语"
+
+[node name="FarewellEdit" type="LineEdit" parent="BlockTabs/TabPrompt/FarewellRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "留空则继承上一层结束语"
+
+[node name="TabEntries" type="VBoxContainer" parent="BlockTabs"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 6
+metadata/_tab_name = "自定义词条 (0)"
+
+[node name="EntriesSplit" type="HSplitContainer" parent="BlockTabs/TabEntries"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="EntriesListPane" type="VBoxContainer" parent="BlockTabs/TabEntries/EntriesSplit"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(155, 0)
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 6
+
+[node name="EntriesToolbar" type="HBoxContainer" parent="BlockTabs/TabEntries/EntriesSplit/EntriesListPane"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="AddEntryButton" type="Button" parent="BlockTabs/TabEntries/EntriesSplit/EntriesListPane/EntriesToolbar"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "添加"
+
+[node name="MoveUpButton" type="Button" parent="BlockTabs/TabEntries/EntriesSplit/EntriesListPane/EntriesToolbar"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "上移"
+
+[node name="MoveDownButton" type="Button" parent="BlockTabs/TabEntries/EntriesSplit/EntriesListPane/EntriesToolbar"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "下移"
+
+[node name="RemoveEntryButton" type="Button" parent="BlockTabs/TabEntries/EntriesSplit/EntriesListPane/EntriesToolbar"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "删除"
+
+[node name="EntriesList" type="ItemList" parent="BlockTabs/TabEntries/EntriesSplit/EntriesListPane"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 120)
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="EntryDetailPane" type="VBoxContainer" parent="BlockTabs/TabEntries/EntriesSplit"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 6
+
+[node name="EntryEmptyLabel" type="Label" parent="BlockTabs/TabEntries/EntriesSplit/EntryDetailPane"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_colors/font_color = Color(0.65, 0.7, 0.76, 1)
+text = "点击左侧词条编辑，或点「添加」新建自定义词条。"
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 3
+
+[node name="EntryDetailBox" type="VBoxContainer" parent="BlockTabs/TabEntries/EntriesSplit/EntryDetailPane"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 6
+
+[node name="KeyRow" type="HBoxContainer" parent="BlockTabs/TabEntries/EntriesSplit/EntryDetailPane/EntryDetailBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="KeyLabel" type="Label" parent="BlockTabs/TabEntries/EntriesSplit/EntryDetailPane/EntryDetailBox/KeyRow"]
+layout_mode = 2
+text = "词条名"
+
+[node name="EntryKeyEdit" type="LineEdit" parent="BlockTabs/TabEntries/EntriesSplit/EntryDetailPane/EntryDetailBox/KeyRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "例如：身份、价目表、委托、小道消息..."
+
+[node name="EntryZoomButton" type="Button" parent="BlockTabs/TabEntries/EntriesSplit/EntryDetailPane/EntryDetailBox/KeyRow"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "放大窗口专注编辑"
+text = "放大编辑"
+
+[node name="EntryValueEdit" type="TextEdit" parent="BlockTabs/TabEntries/EntriesSplit/EntryDetailPane/EntryDetailBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 140)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+wrap_mode = 1
+placeholder_text = "输入词条内容，支持多行与 {Dialogic变量}（同名词条高层覆盖低层）..."
+
+[node name="CompactRoot" type="VBoxContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 10

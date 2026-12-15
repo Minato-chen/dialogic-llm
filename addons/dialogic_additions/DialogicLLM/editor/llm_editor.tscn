@@ -1,0 +1,695 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://addons/dialogic_additions/DialogicLLM/editor/llm_editor.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://addons/dialogic_additions/DialogicLLM/editor/constraint_block_editor.tscn" id="2_block"]
+
+[node name="LLMEditor" type="VBoxContainer"]
+clip_contents = true
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 8
+script = ExtResource("1_script")
+
+[node name="TopBarPanel" type="PanelContainer" parent="."]
+layout_mode = 2
+
+[node name="TopBarMargin" type="MarginContainer" parent="TopBarPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 6
+
+[node name="TopBar" type="HBoxContainer" parent="TopBarPanel/TopBarMargin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="EnabledCheck" type="CheckButton" parent="TopBarPanel/TopBarMargin/TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "启用 LLM"
+
+[node name="TopStatusLabel" type="Label" parent="TopBarPanel/TopBarMargin/TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "检测中…"
+clip_text = true
+text_overrun_behavior = 3
+
+[node name="SettingsButton" type="Button" parent="TopBarPanel/TopBarMargin/TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "参数设置"
+
+[node name="SaveAllButton" type="Button" parent="TopBarPanel/TopBarMargin/TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "保存"
+
+[node name="MainSplit" type="HSplitContainer" parent="."]
+clip_contents = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="LeftNavPanel" type="PanelContainer" parent="MainSplit"]
+custom_minimum_size = Vector2(190, 0)
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="LeftNavMargin" type="MarginContainer" parent="MainSplit/LeftNavPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 8
+
+[node name="LeftNavVBox" type="VBoxContainer" parent="MainSplit/LeftNavPanel/LeftNavMargin"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="NavToolRow" type="HBoxContainer" parent="MainSplit/LeftNavPanel/LeftNavMargin/LeftNavVBox"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="NewGroupButton" type="Button" parent="MainSplit/LeftNavPanel/LeftNavMargin/LeftNavVBox/NavToolRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "新建分组"
+
+[node name="RefreshCharsButton" type="Button" parent="MainSplit/LeftNavPanel/LeftNavMargin/LeftNavVBox/NavToolRow"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "刷新角色与分组"
+
+[node name="CharSearchEdit" type="LineEdit" parent="MainSplit/LeftNavPanel/LeftNavMargin/LeftNavVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "筛选分组或角色..."
+clear_button_enabled = true
+
+[node name="NavTree" type="Tree" parent="MainSplit/LeftNavPanel/LeftNavMargin/LeftNavVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+hide_root = true
+select_mode = 1
+
+[node name="RightMargin" type="MarginContainer" parent="MainSplit"]
+clip_contents = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 8
+
+[node name="RightStack" type="VBoxContainer" parent="MainSplit/RightMargin"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="ViewGlobal" type="VBoxContainer" parent="MainSplit/RightMargin/RightStack"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 8
+
+[node name="GlobalHeader" type="HBoxContainer" parent="MainSplit/RightMargin/RightStack/ViewGlobal"]
+layout_mode = 2
+
+[node name="GlobalTitle" type="Label" parent="MainSplit/RightMargin/RightStack/ViewGlobal/GlobalHeader"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"DialogicSectionBig"
+text = "全局约束"
+clip_text = true
+
+[node name="ResetGlobalButton" type="Button" parent="MainSplit/RightMargin/RightStack/ViewGlobal/GlobalHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "恢复默认规则"
+
+[node name="GlobalBlockEditor" parent="MainSplit/RightMargin/RightStack/ViewGlobal" instance=ExtResource("2_block")]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="ViewGroup" type="VBoxContainer" parent="MainSplit/RightMargin/RightStack"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 8
+
+[node name="GroupHeader" type="HBoxContainer" parent="MainSplit/RightMargin/RightStack/ViewGroup"]
+layout_mode = 2
+
+[node name="GroupTitle" type="Label" parent="MainSplit/RightMargin/RightStack/ViewGroup/GroupHeader"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"DialogicSectionBig"
+text = "分组约束"
+clip_text = true
+
+[node name="SaveGroupButton" type="Button" parent="MainSplit/RightMargin/RightStack/ViewGroup/GroupHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "保存分组"
+
+[node name="DeleteGroupButton" type="Button" parent="MainSplit/RightMargin/RightStack/ViewGroup/GroupHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "删除"
+
+[node name="GroupMetaRow" type="HBoxContainer" parent="MainSplit/RightMargin/RightStack/ViewGroup"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="GroupNameLabel" type="Label" parent="MainSplit/RightMargin/RightStack/ViewGroup/GroupMetaRow"]
+layout_mode = 2
+text = "分组名称"
+
+[node name="GroupNameEdit" type="LineEdit" parent="MainSplit/RightMargin/RightStack/ViewGroup/GroupMetaRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="GroupIdLabel" type="Label" parent="MainSplit/RightMargin/RightStack/ViewGroup/GroupMetaRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.72, 0.78, 1)
+text = "ID:"
+
+[node name="GroupBlockEditor" parent="MainSplit/RightMargin/RightStack/ViewGroup" instance=ExtResource("2_block")]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="GroupMembersLabel" type="Label" parent="MainSplit/RightMargin/RightStack/ViewGroup"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.72, 0.76, 0.82, 1)
+text = "当前成员："
+clip_text = true
+text_overrun_behavior = 3
+
+[node name="ViewCharacter" type="VBoxContainer" parent="MainSplit/RightMargin/RightStack"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 6
+
+[node name="NpcHeaderRow" type="HBoxContainer" parent="MainSplit/RightMargin/RightStack/ViewCharacter"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="NpcHeaderLabel" type="Label" parent="MainSplit/RightMargin/RightStack/ViewCharacter/NpcHeaderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"DialogicSectionBig"
+text = "角色约束"
+clip_text = true
+text_overrun_behavior = 3
+
+[node name="OpenCharacterEditorButton" type="Button" parent="MainSplit/RightMargin/RightStack/ViewCharacter/NpcHeaderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "保存当前设定并在 Dialogic Character 面板中编辑名称、颜色与立绘"
+text = "打开 Character"
+
+[node name="TemplateMenuButton" type="MenuButton" parent="MainSplit/RightMargin/RightStack/ViewCharacter/NpcHeaderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "模板"
+flat = false
+
+[node name="SaveNpcButton" type="Button" parent="MainSplit/RightMargin/RightStack/ViewCharacter/NpcHeaderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "保存角色"
+
+[node name="NpcGroupsRow" type="HBoxContainer" parent="MainSplit/RightMargin/RightStack/ViewCharacter"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="NpcGroupsLabel" type="Label" parent="MainSplit/RightMargin/RightStack/ViewCharacter/NpcGroupsRow"]
+layout_mode = 2
+text = "所属分组："
+
+[node name="NpcGroupOption" type="OptionButton" parent="MainSplit/RightMargin/RightStack/ViewCharacter/NpcGroupsRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(180, 0)
+layout_mode = 2
+
+[node name="NpcDragHint" type="Label" parent="MainSplit/RightMargin/RightStack/ViewCharacter/NpcGroupsRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.62, 0.66, 0.72, 1)
+text = "也可直接在左侧文件夹树拖拽换组"
+clip_text = true
+
+[node name="CharBlockEditor" parent="MainSplit/RightMargin/RightStack/ViewCharacter" instance=ExtResource("2_block")]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="OverrideTabPage" type="MarginContainer" parent="MainSplit/RightMargin/RightStack/ViewCharacter"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 10
+metadata/_tab_name = "参数覆盖"
+
+[node name="OverrideVBox" type="VBoxContainer" parent="MainSplit/RightMargin/RightStack/ViewCharacter/OverrideTabPage"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="OverrideHint" type="Label" parent="MainSplit/RightMargin/RightStack/ViewCharacter/OverrideTabPage/OverrideVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.72, 0.76, 0.82, 1)
+text = "未勾选的参数自动继承全局设置；适合给主要 NPC 单独增加回复字数或记忆轮数。"
+autowrap_mode = 3
+
+[node name="OverrideGrid" type="GridContainer" parent="MainSplit/RightMargin/RightStack/ViewCharacter/OverrideTabPage/OverrideVBox"]
+layout_mode = 2
+theme_override_constants/h_separation = 14
+theme_override_constants/v_separation = 8
+columns = 2
+
+[node name="OvMaxTokensCheck" type="CheckBox" parent="MainSplit/RightMargin/RightStack/ViewCharacter/OverrideTabPage/OverrideVBox/OverrideGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "覆盖回复最大 Tokens"
+
+[node name="OvMaxTokensSpin" type="SpinBox" parent="MainSplit/RightMargin/RightStack/ViewCharacter/OverrideTabPage/OverrideVBox/OverrideGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = 32.0
+max_value = 1024.0
+step = 1.0
+value = 160.0
+
+[node name="OvTempCheck" type="CheckBox" parent="MainSplit/RightMargin/RightStack/ViewCharacter/OverrideTabPage/OverrideVBox/OverrideGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "覆盖 Temperature"
+
+[node name="OvTempSpin" type="SpinBox" parent="MainSplit/RightMargin/RightStack/ViewCharacter/OverrideTabPage/OverrideVBox/OverrideGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = 0.0
+max_value = 2.0
+step = 0.05
+value = 0.7
+
+[node name="OvMaxTurnsCheck" type="CheckBox" parent="MainSplit/RightMargin/RightStack/ViewCharacter/OverrideTabPage/OverrideVBox/OverrideGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "覆盖默认最大轮数 (0=不限)"
+
+[node name="OvMaxTurnsSpin" type="SpinBox" parent="MainSplit/RightMargin/RightStack/ViewCharacter/OverrideTabPage/OverrideVBox/OverrideGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = 0.0
+max_value = 50.0
+value = 10.0
+
+[node name="OvHistoryCheck" type="CheckBox" parent="MainSplit/RightMargin/RightStack/ViewCharacter/OverrideTabPage/OverrideVBox/OverrideGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "覆盖历史记忆窗口轮数"
+
+[node name="OvHistorySpin" type="SpinBox" parent="MainSplit/RightMargin/RightStack/ViewCharacter/OverrideTabPage/OverrideVBox/OverrideGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = 1.0
+max_value = 30.0
+value = 8.0
+
+[node name="SandboxTabPage" type="MarginContainer" parent="MainSplit/RightMargin/RightStack/ViewCharacter"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 8
+metadata/_tab_name = "试聊"
+
+[node name="SandboxVBox" type="VBoxContainer" parent="MainSplit/RightMargin/RightStack/ViewCharacter/SandboxTabPage"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 8
+
+[node name="SandboxStatusLabel" type="Label" parent="MainSplit/RightMargin/RightStack/ViewCharacter/SandboxTabPage/SandboxVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "输入测试句以验证当前角色约束（不写入游戏存档）"
+clip_text = true
+text_overrun_behavior = 3
+
+[node name="SandboxInputRow" type="HBoxContainer" parent="MainSplit/RightMargin/RightStack/ViewCharacter/SandboxTabPage/SandboxVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="SandboxInputEdit" type="LineEdit" parent="MainSplit/RightMargin/RightStack/ViewCharacter/SandboxTabPage/SandboxVBox/SandboxInputRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "输入测试消息，按回车试聊..."
+
+[node name="SandboxSendButton" type="Button" parent="MainSplit/RightMargin/RightStack/ViewCharacter/SandboxTabPage/SandboxVBox/SandboxInputRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "发送"
+
+[node name="SandboxClearButton" type="Button" parent="MainSplit/RightMargin/RightStack/ViewCharacter/SandboxTabPage/SandboxVBox/SandboxInputRow"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "清空当前角色的试聊历史记录"
+text = "清空对话"
+
+[node name="SandboxStopButton" type="Button" parent="MainSplit/RightMargin/RightStack/ViewCharacter/SandboxTabPage/SandboxVBox/SandboxInputRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "停止服务"
+
+[node name="SandboxOutput" type="TextEdit" parent="MainSplit/RightMargin/RightStack/ViewCharacter/SandboxTabPage/SandboxVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 140)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+editable = false
+wrap_mode = 1
+
+[node name="BottomActionRow" type="HBoxContainer" parent="MainSplit/RightMargin/RightStack/ViewCharacter"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TokenEstimateLabel" type="Label" parent="MainSplit/RightMargin/RightStack/ViewCharacter/BottomActionRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "约 0 tokens"
+clip_text = true
+
+[node name="InheritViewButton" type="Button" parent="MainSplit/RightMargin/RightStack/ViewCharacter/BottomActionRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "已继承约束"
+
+[node name="PreviewPromptButton" type="Button" parent="MainSplit/RightMargin/RightStack/ViewCharacter/BottomActionRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "预览 Prompt"
+
+[node name="SettingsDialog" type="AcceptDialog" parent="."]
+unique_name_in_owner = true
+title = "引擎与对话护栏设置"
+size = Vector2i(640, 520)
+ok_button_text = "保存并关闭"
+
+[node name="DialogScroll" type="ScrollContainer" parent="SettingsDialog"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 8.0
+offset_top = 8.0
+offset_right = -8.0
+offset_bottom = -49.0
+horizontal_scroll_mode = 0
+
+[node name="DialogVBox" type="VBoxContainer" parent="SettingsDialog/DialogScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="BasicTitle" type="Label" parent="SettingsDialog/DialogScroll/DialogVBox"]
+layout_mode = 2
+theme_type_variation = &"DialogicSection"
+text = "后端与模型路径"
+
+[node name="BasicGrid" type="GridContainer" parent="SettingsDialog/DialogScroll/DialogVBox"]
+layout_mode = 2
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 6
+columns = 2
+
+[node name="BackendLabel" type="Label" parent="SettingsDialog/DialogScroll/DialogVBox/BasicGrid"]
+layout_mode = 2
+text = "后端模式"
+
+[node name="BackendOption" type="OptionButton" parent="SettingsDialog/DialogScroll/DialogVBox/BasicGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="ModelLabel" type="Label" parent="SettingsDialog/DialogScroll/DialogVBox/BasicGrid"]
+layout_mode = 2
+text = "GGUF 模型路径"
+
+[node name="ModelRow" type="HBoxContainer" parent="SettingsDialog/DialogScroll/DialogVBox/BasicGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="ModelPathEdit" type="LineEdit" parent="SettingsDialog/DialogScroll/DialogVBox/BasicGrid/ModelRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "res://models/qwen2.5-3b-instruct-q4_k_m.gguf"
+
+[node name="BrowseModelButton" type="Button" parent="SettingsDialog/DialogScroll/DialogVBox/BasicGrid/ModelRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "浏览..."
+
+[node name="BinaryLabel" type="Label" parent="SettingsDialog/DialogScroll/DialogVBox/BasicGrid"]
+layout_mode = 2
+text = "llama-server 路径"
+
+[node name="BinaryPathEdit" type="LineEdit" parent="SettingsDialog/DialogScroll/DialogVBox/BasicGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "留空自动探测（llm/ 或 Homebrew PATH）"
+
+[node name="UrlLabel" type="Label" parent="SettingsDialog/DialogScroll/DialogVBox/BasicGrid"]
+layout_mode = 2
+text = "外部服务 URL"
+
+[node name="ExternalUrlEdit" type="LineEdit" parent="SettingsDialog/DialogScroll/DialogVBox/BasicGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "http://127.0.0.1:8080"
+
+[node name="ExternalModelLabel" type="Label" parent="SettingsDialog/DialogScroll/DialogVBox/BasicGrid"]
+layout_mode = 2
+text = "外部模型名"
+
+[node name="ExternalModelEdit" type="LineEdit" parent="SettingsDialog/DialogScroll/DialogVBox/BasicGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "外部 HTTP 必填（如 Ollama 的 qwen2.5:3b），托管模式可留空"
+
+[node name="ExternalKeyLabel" type="Label" parent="SettingsDialog/DialogScroll/DialogVBox/BasicGrid"]
+layout_mode = 2
+text = "外部 API Key"
+
+[node name="ExternalApiKeyEdit" type="LineEdit" parent="SettingsDialog/DialogScroll/DialogVBox/BasicGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "留空表示无需鉴权"
+secret = true
+
+[node name="DetectedBinaryLabel" type="Label" parent="SettingsDialog/DialogScroll/DialogVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.72, 0.78, 0.85, 1)
+text = "自动探测 llama-server：..."
+autowrap_mode = 3
+
+[node name="Sep1" type="HSeparator" parent="SettingsDialog/DialogScroll/DialogVBox"]
+layout_mode = 2
+
+[node name="GuardrailsTitle" type="Label" parent="SettingsDialog/DialogScroll/DialogVBox"]
+layout_mode = 2
+theme_type_variation = &"DialogicSection"
+text = "全局对话护栏（可在单个角色内覆盖）"
+
+[node name="GuardrailsGrid" type="GridContainer" parent="SettingsDialog/DialogScroll/DialogVBox"]
+layout_mode = 2
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 6
+columns = 2
+
+[node name="MaxInputLabel" type="Label" parent="SettingsDialog/DialogScroll/DialogVBox/GuardrailsGrid"]
+layout_mode = 2
+text = "玩家最大输入字数 (0=不限)"
+
+[node name="MaxInputCharsSpin" type="SpinBox" parent="SettingsDialog/DialogScroll/DialogVBox/GuardrailsGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = 0.0
+max_value = 2000.0
+step = 1.0
+value = 120.0
+
+[node name="MaxTokensLabel" type="Label" parent="SettingsDialog/DialogScroll/DialogVBox/GuardrailsGrid"]
+layout_mode = 2
+text = "默认回复最大 Tokens"
+
+[node name="MaxTokensSpin" type="SpinBox" parent="SettingsDialog/DialogScroll/DialogVBox/GuardrailsGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = 32.0
+max_value = 1024.0
+step = 1.0
+value = 160.0
+
+[node name="DefTurnsLabel" type="Label" parent="SettingsDialog/DialogScroll/DialogVBox/GuardrailsGrid"]
+layout_mode = 2
+text = "默认最大对话轮数 (0=不限)"
+
+[node name="DefaultMaxTurnsSpin" type="SpinBox" parent="SettingsDialog/DialogScroll/DialogVBox/GuardrailsGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = 0.0
+max_value = 50.0
+value = 10.0
+
+[node name="HistTurnsLabel" type="Label" parent="SettingsDialog/DialogScroll/DialogVBox/GuardrailsGrid"]
+layout_mode = 2
+text = "默认历史记忆窗口轮数"
+
+[node name="HistoryTurnsSpin" type="SpinBox" parent="SettingsDialog/DialogScroll/DialogVBox/GuardrailsGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = 1.0
+max_value = 30.0
+value = 8.0
+
+[node name="Sep2" type="HSeparator" parent="SettingsDialog/DialogScroll/DialogVBox"]
+layout_mode = 2
+
+[node name="AdvancedToggleButton" type="Button" parent="SettingsDialog/DialogScroll/DialogVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 0
+toggle_mode = true
+flat = true
+text = "高级推理参数"
+
+[node name="AdvancedBox" type="GridContainer" parent="SettingsDialog/DialogScroll/DialogVBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 6
+columns = 2
+
+[node name="GpuLabel" type="Label" parent="SettingsDialog/DialogScroll/DialogVBox/AdvancedBox"]
+layout_mode = 2
+text = "GPU Layers (--gpu-layers)"
+
+[node name="GpuLayersSpin" type="SpinBox" parent="SettingsDialog/DialogScroll/DialogVBox/AdvancedBox"]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = 0.0
+max_value = 200.0
+value = 99.0
+
+[node name="CtxLabel" type="Label" parent="SettingsDialog/DialogScroll/DialogVBox/AdvancedBox"]
+layout_mode = 2
+text = "Context Size (--ctx-size)"
+
+[node name="CtxSizeSpin" type="SpinBox" parent="SettingsDialog/DialogScroll/DialogVBox/AdvancedBox"]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = 512.0
+max_value = 32768.0
+step = 512.0
+value = 4096.0
+
+[node name="TempLabel" type="Label" parent="SettingsDialog/DialogScroll/DialogVBox/AdvancedBox"]
+layout_mode = 2
+text = "默认 Temperature"
+
+[node name="TempSpin" type="SpinBox" parent="SettingsDialog/DialogScroll/DialogVBox/AdvancedBox"]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = 0.0
+max_value = 2.0
+step = 0.05
+value = 0.7
+
+[node name="RepeatLabel" type="Label" parent="SettingsDialog/DialogScroll/DialogVBox/AdvancedBox"]
+layout_mode = 2
+text = "Repeat Penalty"
+
+[node name="RepeatPenaltySpin" type="SpinBox" parent="SettingsDialog/DialogScroll/DialogVBox/AdvancedBox"]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = 1.0
+max_value = 2.0
+step = 0.02
+value = 1.15
+
+[node name="PresenceLabel" type="Label" parent="SettingsDialog/DialogScroll/DialogVBox/AdvancedBox"]
+layout_mode = 2
+text = "Presence Penalty"
+
+[node name="PresencePenaltySpin" type="SpinBox" parent="SettingsDialog/DialogScroll/DialogVBox/AdvancedBox"]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = 0.0
+max_value = 2.0
+step = 0.05
+value = 0.45
+
+[node name="FreqLabel" type="Label" parent="SettingsDialog/DialogScroll/DialogVBox/AdvancedBox"]
+layout_mode = 2
+text = "Frequency Penalty"
+
+[node name="FrequencyPenaltySpin" type="SpinBox" parent="SettingsDialog/DialogScroll/DialogVBox/AdvancedBox"]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = 0.0
+max_value = 2.0
+step = 0.05
+value = 0.35
+
+[node name="GrammarLabel" type="Label" parent="SettingsDialog/DialogScroll/DialogVBox/AdvancedBox"]
+layout_mode = 2
+text = "GBNF 格式强约束"
+
+[node name="GrammarCheck" type="CheckBox" parent="SettingsDialog/DialogScroll/DialogVBox/AdvancedBox"]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+text = "启用第一行 [ACTION|portrait] 语法约束"
