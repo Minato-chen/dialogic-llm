@@ -130,7 +130,9 @@ func set_enabled(enabled: bool, persist_user_setting: bool = true) -> void:
 		config = DialogicLLMConfig.load_effective()
 	config.enabled = enabled
 	if persist_user_setting:
-		config.save_user_overrides()
+		var save_error := config.save_user_overrides()
+		if save_error != OK:
+			push_error("Could not save DialogicLLM user settings: %s" % error_string(save_error))
 	if enabled:
 		process_manager.start_server(config)
 	else:
@@ -142,7 +144,9 @@ func set_enabled(enabled: bool, persist_user_setting: bool = true) -> void:
 func apply_config(new_config: DialogicLLMConfig, persist_user_setting: bool = true) -> void:
 	config = new_config
 	if persist_user_setting:
-		config.save_user_overrides()
+		var save_error := config.save_user_overrides()
+		if save_error != OK:
+			push_error("Could not save DialogicLLM user settings: %s" % error_string(save_error))
 	abort_active_session("reconfigured")
 	if config.enabled:
 		process_manager.start_server(config)

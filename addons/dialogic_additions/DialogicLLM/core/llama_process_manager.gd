@@ -11,6 +11,7 @@ enum ServerState {
 	DEGRADED,
 }
 
+# Legacy shared record; scanned for cleanup after upgrading to per-manager records.
 const RUNTIME_STATE_PATH := "user://dialogic_llm/runtime.json"
 const HEALTH_POLL_INTERVAL_SEC := 0.35
 const PROBE_TIMEOUT_SEC := 2.0
@@ -23,6 +24,7 @@ var active_api_key: String = ""
 var _config: DialogicLLMConfig = null
 var _pid: int = -1
 var _port: int = 0
+var _runtime_owner_id: String = ""
 var _using_cpu_fallback: bool = false
 var _restart_attempts: int = 0
 
@@ -38,6 +40,7 @@ var _probe_tls: bool = false
 
 
 func _ready() -> void:
+	_ensure_runtime_owner_id()
 	set_process(false)
 
 
@@ -62,6 +65,7 @@ func is_ready() -> bool:
 
 func start_server(config: DialogicLLMConfig) -> void:
 	stop_server()
+	_cleanup_stale_process_if_verified()
 	_config = config
 	_using_cpu_fallback = false
 	_restart_attempts = 0
@@ -74,18 +78,20 @@ func start_server(config: DialogicLLMConfig) -> void:
 	if _config.backend_mode == DialogicLLMConfig.BACKEND_EXTERNAL:
 		_start_external_probe()
 	else:
-		_cleanup_stale_process_if_verified()
 		_launch_managed_process(_config.gpu_layers)
 
 
 func stop_server() -> void:
 	_reset_probe()
 	set_process(false)
+	var stopped_pid := _pid
+	var stopped_port := _port
 	if _pid > 0:
 		if OS.is_process_running(_pid):
 			OS.kill(_pid)
 		_pid = -1
-	_clear_runtime_file()
+	_clear_runtime_file_if_owned(stopped_pid, stopped_port)
+	_port = 0
 	active_base_url = ""
 	active_api_key = ""
 	if state != ServerState.DISABLED:
@@ -268,11 +274,13 @@ func _step_health_probe(delta: float) -> void:
 
 func _handle_startup_failure(reason: String) -> void:
 	_reset_probe()
+	var failed_pid := _pid
+	var failed_port := _port
 	if _pid > 0:
 		if OS.is_process_running(_pid):
 			OS.kill(_pid)
 		_pid = -1
-	_clear_runtime_file()
+	_clear_runtime_file_if_owned(failed_pid, failed_port)
 
 	if _config and _config.backend_mode == DialogicLLMConfig.BACKEND_MANAGED and not _using_cpu_fallback and _config.gpu_layers > 0:
 		_using_cpu_fallback = true
@@ -280,6 +288,7 @@ func _handle_startup_failure(reason: String) -> void:
 		_launch_managed_process(0)
 		return
 
+	_port = 0
 	set_process(false)
 	_set_state(ServerState.DEGRADED, reason)
 
@@ -302,27 +311,48 @@ func _set_state(new_state: ServerState, detail: String) -> void:
 
 
 func _cleanup_stale_process_if_verified() -> void:
-	if not FileAccess.file_exists(RUNTIME_STATE_PATH):
-		return
-	var file := FileAccess.open(RUNTIME_STATE_PATH, FileAccess.READ)
-	if file == null:
-		return
-	var parsed: Variant = JSON.parse_string(file.get_as_text())
-	file.close()
-	_clear_runtime_file()
+	var runtime_dir := RUNTIME_STATE_PATH.get_base_dir()
+	var state_paths: Array[String] = [RUNTIME_STATE_PATH, _get_runtime_state_path()]
+	var directory := DirAccess.open(runtime_dir)
+	if directory != null:
+		for file_name in directory.get_files():
+			if file_name.begins_with("runtime_") and file_name.ends_with(".json"):
+				var path := runtime_dir.path_join(file_name)
+				if not state_paths.has(path):
+					state_paths.append(path)
 
+	for path in state_paths:
+		_cleanup_runtime_record_if_stale(path)
+
+
+func _cleanup_runtime_record_if_stale(path: String) -> void:
+	var contents := _read_runtime_file(path)
+	if contents.is_empty():
+		return
+
+	var parsed: Variant = JSON.parse_string(contents)
 	if not (parsed is Dictionary):
+		_clear_runtime_file_if_contents_match(path, contents)
 		return
 	var stale_pid := int(parsed.get("pid", -1))
 	var stale_port := int(parsed.get("port", 0))
 	if stale_pid <= 0 or stale_port <= 0:
+		_clear_runtime_file_if_contents_match(path, contents)
 		return
 	if not OS.is_process_running(stale_pid):
+		_clear_runtime_file_if_contents_match(path, contents)
+		return
+	var owner_pid := int(parsed.get("owner_pid", -1))
+	if owner_pid > 0 and OS.is_process_running(owner_pid):
 		return
 
 	# Verify the recorded port still responds like a llama-server before killing to guard against OS PID reuse.
-	if _quick_verify_local_health(stale_port):
-		OS.kill(stale_pid)
+	if not _quick_verify_local_health(stale_port):
+		return
+	if not _runtime_file_matches_contents(path, contents):
+		return
+	if OS.kill(stale_pid) == OK:
+		_clear_runtime_file_if_contents_match(path, contents)
 
 
 func _quick_verify_local_health(port: int) -> bool:
@@ -359,22 +389,73 @@ func _quick_verify_local_health(port: int) -> bool:
 
 
 func _write_runtime_file(pid: int, port: int) -> void:
-	var dir_path := RUNTIME_STATE_PATH.get_base_dir()
+	_ensure_runtime_owner_id()
+	var runtime_path := _get_runtime_state_path()
+	var dir_path := runtime_path.get_base_dir()
 	if not DirAccess.dir_exists_absolute(dir_path):
 		DirAccess.make_dir_recursive_absolute(dir_path)
-	var file := FileAccess.open(RUNTIME_STATE_PATH, FileAccess.WRITE)
+	var file := FileAccess.open(runtime_path, FileAccess.WRITE)
 	if file != null:
 		file.store_string(JSON.stringify({
 			"pid": pid,
 			"port": port,
+			"owner_pid": OS.get_process_id(),
+			"owner_id": _runtime_owner_id,
 			"started_at": Time.get_unix_time_from_system(),
 		}))
 		file.close()
 
 
-func _clear_runtime_file() -> void:
-	if FileAccess.file_exists(RUNTIME_STATE_PATH):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(RUNTIME_STATE_PATH))
+func _clear_runtime_file_if_owned(pid: int, port: int) -> void:
+	_ensure_runtime_owner_id()
+	if pid <= 0 or port <= 0 or _runtime_owner_id.is_empty():
+		return
+	var runtime_path := _get_runtime_state_path()
+	var contents := _read_runtime_file(runtime_path)
+	if contents.is_empty():
+		return
+	var parsed: Variant = JSON.parse_string(contents)
+	if not (parsed is Dictionary):
+		return
+	if int(parsed.get("pid", -1)) != pid or int(parsed.get("port", 0)) != port:
+		return
+	if str(parsed.get("owner_id", "")) != _runtime_owner_id:
+		return
+	_clear_runtime_file_if_contents_match(runtime_path, contents)
+
+
+func _clear_runtime_file_if_contents_match(path: String, expected_contents: String) -> void:
+	if not _runtime_file_matches_contents(path, expected_contents):
+		return
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+func _runtime_file_matches_contents(path: String, expected_contents: String) -> bool:
+	var current_contents := _read_runtime_file(path)
+	return not current_contents.is_empty() and current_contents == expected_contents
+
+
+func _read_runtime_file(path: String) -> String:
+	if not FileAccess.file_exists(path):
+		return ""
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		return ""
+	var contents := file.get_as_text()
+	file.close()
+	return contents
+
+
+func _get_runtime_state_path() -> String:
+	_ensure_runtime_owner_id()
+	return "%s/runtime_%s.json" % [RUNTIME_STATE_PATH.get_base_dir(), _runtime_owner_id]
+
+
+func _ensure_runtime_owner_id() -> void:
+	if _runtime_owner_id.is_empty():
+		var crypto := Crypto.new()
+		var random_part := crypto.generate_random_bytes(8).hex_encode()
+		_runtime_owner_id = "%d-%d-%s" % [OS.get_process_id(), get_instance_id(), random_part]
 
 
 static func _find_free_local_port() -> int:

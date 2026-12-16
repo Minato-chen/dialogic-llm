@@ -449,7 +449,9 @@ func _save_config_from_ui() -> void:
 	_config.global_entries = gblock["entries"]
 	_config.default_farewell_text = str(gblock["farewell_text"])
 
-	_config.save_to_project_settings()
+	var save_error := _config.save_to_project_settings()
+	if save_error != OK:
+		push_error("Could not save DialogicLLM settings: %s" % error_string(save_error))
 	_update_status_summary()
 
 

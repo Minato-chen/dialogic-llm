@@ -40,7 +40,9 @@ func _on_enabled_toggled(pressed: bool) -> void:
 		return
 	var cfg := DialogicLLMConfig.load_project_defaults()
 	cfg.enabled = pressed
-	cfg.save_to_project_settings()
+	var save_error := cfg.save_to_project_settings()
+	if save_error != OK:
+		push_error("Could not save DialogicLLM settings: %s" % error_string(save_error))
 	_render_summary(cfg)
 
 

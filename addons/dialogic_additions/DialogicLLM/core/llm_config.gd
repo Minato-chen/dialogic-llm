@@ -5,6 +5,7 @@ extends RefCounted
 const SETTINGS_PREFIX := "dialogic_llm/"
 const USER_CONFIG_PATH := "user://dialogic_llm/user_settings.cfg"
 const USER_CONFIG_SECTION := "dialogic_llm"
+const EXTERNAL_API_KEY_SETTING := SETTINGS_PREFIX + "external_api_key"
 
 const BACKEND_MANAGED := "managed_llama_server"
 const BACKEND_EXTERNAL := "external_http"
@@ -67,7 +68,7 @@ static func load_project_defaults() -> DialogicLLMConfig:
 	cfg.enabled = bool(ProjectSettings.get_setting(SETTINGS_PREFIX + "enabled", false))
 	cfg.backend_mode = str(ProjectSettings.get_setting(SETTINGS_PREFIX + "backend_mode", BACKEND_MANAGED))
 	cfg.external_base_url = str(ProjectSettings.get_setting(SETTINGS_PREFIX + "external_base_url", "http://127.0.0.1:8080"))
-	cfg.external_api_key = str(ProjectSettings.get_setting(SETTINGS_PREFIX + "external_api_key", ""))
+	cfg.external_api_key = cfg._load_private_api_key()
 	cfg.external_model_name = str(ProjectSettings.get_setting(SETTINGS_PREFIX + "external_model_name", ""))
 	cfg.server_binary_path = str(ProjectSettings.get_setting(SETTINGS_PREFIX + "server_binary_path", ""))
 	cfg.model_path = str(ProjectSettings.get_setting(SETTINGS_PREFIX + "model_path", ""))
@@ -108,14 +109,31 @@ static func load_project_defaults() -> DialogicLLMConfig:
 		for tid in raw_tpls.keys():
 			if raw_tpls[tid] is Dictionary:
 				cfg.templates[str(tid)] = normalize_template(str(tid), raw_tpls[tid])
+
+	if ProjectSettings.has_setting(EXTERNAL_API_KEY_SETTING):
+		var legacy_api_key := str(ProjectSettings.get_setting(EXTERNAL_API_KEY_SETTING, ""))
+		if cfg.external_api_key.is_empty() and not legacy_api_key.is_empty():
+			cfg.external_api_key = legacy_api_key
+			var migration_error := cfg._save_private_api_key()
+			if migration_error != OK:
+				push_error("Could not migrate DialogicLLM API key to user settings: %s" % error_string(migration_error))
+				return cfg
+		ProjectSettings.clear(EXTERNAL_API_KEY_SETTING)
+		if Engine.is_editor_hint():
+			var project_save_error := ProjectSettings.save()
+			if project_save_error != OK:
+				push_error("Could not remove the legacy DialogicLLM API key from project settings: %s" % error_string(project_save_error))
 	return cfg
 
 
-func save_to_project_settings() -> void:
+func save_to_project_settings() -> Error:
+	var key_save_error := _save_private_api_key()
+	if key_save_error != OK:
+		return key_save_error
+
 	ProjectSettings.set_setting(SETTINGS_PREFIX + "enabled", enabled)
 	ProjectSettings.set_setting(SETTINGS_PREFIX + "backend_mode", backend_mode)
 	ProjectSettings.set_setting(SETTINGS_PREFIX + "external_base_url", external_base_url)
-	ProjectSettings.set_setting(SETTINGS_PREFIX + "external_api_key", external_api_key)
 	ProjectSettings.set_setting(SETTINGS_PREFIX + "external_model_name", external_model_name)
 	ProjectSettings.set_setting(SETTINGS_PREFIX + "server_binary_path", server_binary_path)
 	ProjectSettings.set_setting(SETTINGS_PREFIX + "model_path", model_path)
@@ -137,13 +155,49 @@ func save_to_project_settings() -> void:
 	ProjectSettings.set_setting(SETTINGS_PREFIX + "global_entries", normalize_entries(global_entries))
 	ProjectSettings.set_setting(SETTINGS_PREFIX + "character_groups", character_groups.duplicate(true))
 	ProjectSettings.set_setting(SETTINGS_PREFIX + "templates", templates.duplicate(true))
-	ProjectSettings.save()
+	ProjectSettings.clear(EXTERNAL_API_KEY_SETTING)
+	return ProjectSettings.save()
+
+
+func _load_private_api_key() -> String:
+	if not FileAccess.file_exists(USER_CONFIG_PATH):
+		return ""
+	var cf := ConfigFile.new()
+	var load_error := cf.load(USER_CONFIG_PATH)
+	if load_error != OK:
+		push_error("Could not load DialogicLLM user settings: %s" % error_string(load_error))
+		return ""
+	return str(cf.get_value(USER_CONFIG_SECTION, "external_api_key", ""))
+
+
+func _save_private_api_key() -> Error:
+	var cf := ConfigFile.new()
+	if FileAccess.file_exists(USER_CONFIG_PATH):
+		var load_error := cf.load(USER_CONFIG_PATH)
+		if load_error != OK:
+			return load_error
+	elif external_api_key.is_empty():
+		return OK
+
+	if external_api_key.is_empty() and str(cf.get_value(USER_CONFIG_SECTION, "external_api_key", "")).is_empty():
+		return OK
+
+	var dir_path := USER_CONFIG_PATH.get_base_dir()
+	if not DirAccess.dir_exists_absolute(dir_path):
+		var mkdir_error := DirAccess.make_dir_recursive_absolute(dir_path)
+		if mkdir_error != OK:
+			return mkdir_error
+
+	cf.set_value(USER_CONFIG_SECTION, "external_api_key", external_api_key)
+	return cf.save(USER_CONFIG_PATH)
 
 
 func save_user_overrides() -> Error:
 	var dir_path := USER_CONFIG_PATH.get_base_dir()
 	if not DirAccess.dir_exists_absolute(dir_path):
-		DirAccess.make_dir_recursive_absolute(dir_path)
+		var mkdir_error := DirAccess.make_dir_recursive_absolute(dir_path)
+		if mkdir_error != OK:
+			return mkdir_error
 
 	var cf := ConfigFile.new()
 	cf.set_value(USER_CONFIG_SECTION, "enabled", enabled)
