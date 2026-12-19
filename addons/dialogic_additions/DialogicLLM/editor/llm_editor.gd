@@ -141,6 +141,7 @@ var _sandbox_parser: DialogicLLMStreamProtocolParser = null
 var _sandbox_pending_input: String = ""
 var _sandbox_active_user_msg: String = ""
 var _sandbox_history: Array = []
+var _sandbox_server_signature: String = ""
 
 
 func _get_title() -> String:
@@ -449,7 +450,9 @@ func _save_config_from_ui() -> void:
 	_config.global_entries = gblock["entries"]
 	_config.default_farewell_text = str(gblock["farewell_text"])
 
-	_config.save_to_project_settings()
+	var save_error := _config.save_to_project_settings()
+	if save_error != OK:
+		push_error("Could not save DialogicLLM settings: %s" % error_string(save_error))
 	_update_status_summary()
 
 
@@ -1563,9 +1566,11 @@ func _on_sandbox_send_pressed() -> void:
 	_sandbox_input_edit.text = ""
 	_sandbox_send_btn.disabled = true
 
-	if not _sandbox_pm.is_ready():
-		var test_cfg := DialogicLLMConfig.load_project_defaults()
-		test_cfg.enabled = true
+	var test_cfg := DialogicLLMConfig.load_project_defaults()
+	test_cfg.enabled = true
+	var next_sig := test_cfg.get_server_signature()
+	if not _sandbox_pm.is_ready() or _sandbox_server_signature != next_sig:
+		_sandbox_server_signature = next_sig
 		_sandbox_status_label.text = "正在启动试聊后端…"
 		_sandbox_pm.start_server(test_cfg)
 		return
@@ -1628,20 +1633,7 @@ func _dispatch_sandbox_request() -> void:
 		{},
 		groups
 	)
-	var payload := {
-		"messages": messages,
-		"stream": true,
-		"cache_prompt": true,
-		"max_tokens": maxi(int(gen_params["max_tokens"]), 32),
-		"temperature": float(gen_params["temperature"]),
-		"repeat_penalty": _config.repeat_penalty,
-		"presence_penalty": _config.presence_penalty,
-		"frequency_penalty": _config.frequency_penalty,
-	}
-	if _config.backend_mode == DialogicLLMConfig.BACKEND_EXTERNAL and not _config.external_model_name.strip_edges().is_empty():
-		payload["model"] = _config.external_model_name.strip_edges()
-	if _config.use_grammar:
-		payload["grammar"] = DialogicLLMPromptComposer.build_gbnf_grammar(portraits)
+	var payload := _config.build_chat_payload(messages, gen_params, portraits)
 
 	_sandbox_parser.reset()
 	_sandbox_output.text = _format_sandbox_transcript(user_msg, "…")
@@ -1702,6 +1694,7 @@ func _format_sandbox_transcript(pending_user: String = "", streaming_reply: Stri
 func _stop_sandbox_server() -> void:
 	_sandbox_pending_input = ""
 	_sandbox_active_user_msg = ""
+	_sandbox_server_signature = ""
 	if _sandbox_http != null and _sandbox_http.is_busy():
 		_sandbox_http.cancel()
 	if _sandbox_pm != null:

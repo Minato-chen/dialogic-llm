@@ -1,6 +1,6 @@
 [gd_scene load_steps=2 format=3]
 
-[ext_resource type="Script" path="res://addons/dialogic_additions/DialogicLLM/dialogic/ui/llm_chat_input_bar.gd" id="1_script"]
+[ext_resource type="Script" uid="uid://b3gke66wuyif7" path="res://addons/dialogic_additions/DialogicLLM/dialogic/ui/llm_chat_input_bar.gd" id="1_script"]
 
 [node name="LLMChatInputBar" type="CanvasLayer"]
 layer = 50

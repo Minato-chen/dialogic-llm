@@ -130,7 +130,9 @@ func set_enabled(enabled: bool, persist_user_setting: bool = true) -> void:
 		config = DialogicLLMConfig.load_effective()
 	config.enabled = enabled
 	if persist_user_setting:
-		config.save_user_overrides()
+		var save_error := config.save_user_overrides()
+		if save_error != OK:
+			push_error("Could not save DialogicLLM user settings: %s" % error_string(save_error))
 	if enabled:
 		process_manager.start_server(config)
 	else:
@@ -142,7 +144,9 @@ func set_enabled(enabled: bool, persist_user_setting: bool = true) -> void:
 func apply_config(new_config: DialogicLLMConfig, persist_user_setting: bool = true) -> void:
 	config = new_config
 	if persist_user_setting:
-		config.save_user_overrides()
+		var save_error := config.save_user_overrides()
+		if save_error != OK:
+			push_error("Could not save DialogicLLM user settings: %s" % error_string(save_error))
 	abort_active_session("reconfigured")
 	if config.enabled:
 		process_manager.start_server(config)
@@ -242,6 +246,21 @@ func start_chat_session(
 	if not _session_active or _session_token != my_token:
 		return
 
+	# If the local server is still cold-starting (e.g. player talked to an NPC right after launch),
+	# show a cancelable waiting state until READY/DEGRADED instead of immediately falling back.
+	if is_enabled() and get_server_state() == DialogicLLamaProcessManager.ServerState.STARTING:
+		dialogic.current_state = DialogicGameHandler.States.WAITING
+		var wait_bar := _ensure_input_bar()
+		wait_bar.reset_leave_button_label()
+		wait_bar.set_max_input_chars(config.max_input_chars if config != null else 120)
+		wait_bar.show_bar("正在加载本地模型，请稍候…（可随时点击结束对话）")
+		wait_bar.set_waiting_for_reply(true)
+		await _wait_until_server_settled(my_token)
+		if not _session_active or _session_token != my_token:
+			return
+		if not is_available():
+			wait_bar.hide_bar()
+
 	if not is_available():
 		await _run_fallback_flow()
 		return
@@ -251,7 +270,9 @@ func start_chat_session(
 
 	var parsed_opening := _parse_dialogic_vars(opening_line)
 	if not parsed_opening.is_empty():
-		dialogic.Text.update_dialog_text(parsed_opening, false, false)
+		if dialogic.has_subsystem("Text"):
+			# Use instant=true so Dialogic keeps current_state == WAITING instead of sticking in REVEALING_TEXT.
+			dialogic.Text.update_dialog_text(parsed_opening, true, false)
 		var hist := _get_history_for(_session_character_key)
 		if hist.is_empty():
 			hist.append({"role": "assistant", "content": parsed_opening})
@@ -260,6 +281,11 @@ func start_chat_session(
 	bar.reset_leave_button_label()
 	bar.set_max_input_chars(config.max_input_chars if config != null else 120)
 	bar.show_bar(_format_turn_status("可以自由输入文字与 %s 对话" % _get_character_display_name(character)))
+
+
+func _wait_until_server_settled(session_token: int) -> void:
+	while _session_active and _session_token == session_token and get_server_state() == DialogicLLamaProcessManager.ServerState.STARTING:
+		await get_tree().process_frame
 
 
 func abort_active_session(reason: String = "aborted") -> void:
@@ -385,22 +411,7 @@ func _on_input_bar_message_submitted(user_text: String) -> void:
 		Callable(self, "_parse_dialogic_vars")
 	)
 
-	var payload := {
-		"messages": messages,
-		"stream": true,
-		"cache_prompt": true,
-		"max_tokens": maxi(int(gen_params["max_tokens"]), 32),
-		"temperature": float(gen_params["temperature"]),
-		"repeat_penalty": config.repeat_penalty,
-		"presence_penalty": config.presence_penalty,
-		"frequency_penalty": config.frequency_penalty,
-	}
-
-	if config.backend_mode == DialogicLLMConfig.BACKEND_EXTERNAL and not config.external_model_name.strip_edges().is_empty():
-		payload["model"] = config.external_model_name.strip_edges()
-
-	if config.use_grammar:
-		payload["grammar"] = DialogicLLMPromptComposer.build_gbnf_grammar(allowed_portraits)
+	var payload := config.build_chat_payload(messages, gen_params, allowed_portraits)
 
 	http_client.start_chat_completion(
 		process_manager.active_base_url,
@@ -437,7 +448,7 @@ func _on_protocol_body_chunk(_chunk: String) -> void:
 	var now := Time.get_ticks_msec()
 	if now - _last_render_msec >= STREAM_RENDER_INTERVAL_MS:
 		_last_render_msec = now
-		dialogic.Text.update_dialog_text(protocol_parser.accumulated_body, true, false)
+		dialogic.Text.update_dialog_text(escape_bbcode(protocol_parser.accumulated_body), true, false)
 
 
 func _on_http_completed(_full_text: String) -> void:
@@ -464,7 +475,7 @@ func _on_http_completed(_full_text: String) -> void:
 			final_reply = reply_body + "\n" + farewell
 
 	if dialogic.has_subsystem("Text"):
-		dialogic.Text.update_dialog_text(final_reply, true, false)
+		dialogic.Text.update_dialog_text(escape_bbcode(final_reply), true, false)
 
 	var history := _get_history_for(_session_character_key)
 	history.append({"role": "user", "content": last_user_text})
@@ -530,8 +541,16 @@ func _sync_dialogic_variable() -> void:
 
 func _ensure_input_bar() -> CanvasLayer:
 	if _input_bar == null or not is_instance_valid(_input_bar):
-		var input_bar_path: String = (get_script() as Script).resource_path.get_base_dir().path_join("ui/llm_chat_input_bar.tscn")
-		var scene: PackedScene = load(input_bar_path)
+		var scene: PackedScene = null
+		if config != null and not config.input_bar_scene_path.strip_edges().is_empty():
+			var custom_path := config.input_bar_scene_path.strip_edges()
+			if ResourceLoader.exists(custom_path):
+				var loaded: Resource = load(custom_path)
+				if loaded is PackedScene:
+					scene = loaded as PackedScene
+		if scene == null:
+			var input_bar_path: String = (get_script() as Script).resource_path.get_base_dir().path_join("ui/llm_chat_input_bar.tscn")
+			scene = load(input_bar_path)
 		_input_bar = scene.instantiate()
 		add_child(_input_bar)
 		_input_bar.message_submitted.connect(_on_input_bar_message_submitted)
@@ -605,6 +624,10 @@ static func _looks_like_farewell(user_text: String) -> bool:
 		if kw in lower:
 			return true
 	return false
+
+
+static func escape_bbcode(text: String) -> String:
+	return text.replace("[", "[lb]")
 
 
 static func _extract_allowed_portraits(character: DialogicCharacter) -> PackedStringArray:
