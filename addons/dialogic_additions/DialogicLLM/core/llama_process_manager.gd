@@ -352,6 +352,9 @@ func _cleanup_runtime_record_if_stale(path: String) -> void:
 	var owner_pid := int(parsed.get("owner_pid", -1))
 	if owner_pid > 0 and _is_external_pid_running(owner_pid):
 		return
+	if stale_pid == OS.get_process_id():
+		_clear_runtime_file_if_contents_match(path, contents)
+		return
 	if not _is_external_pid_running(stale_pid):
 		_clear_runtime_file_if_contents_match(path, contents)
 		return
@@ -364,7 +367,7 @@ func _cleanup_runtime_record_if_stale(path: String) -> void:
 		return
 	if not _runtime_file_matches_contents(path, contents):
 		return
-	if OS.kill(stale_pid) == OK:
+	if _terminate_external_pid(stale_pid):
 		_clear_runtime_file_if_contents_match(path, contents)
 
 
@@ -499,6 +502,16 @@ static func _is_external_pid_running(pid: int) -> bool:
 			return code == 0 and not out.is_empty() and str(pid) in str(out[0])
 		_:
 			return false
+
+
+static func _terminate_external_pid(pid: int) -> bool:
+	if pid <= 0:
+		return false
+	if OS.kill(pid) == OK:
+		return true
+	if OS.get_name() == "Windows":
+		return OS.execute("taskkill", PackedStringArray(["/PID", str(pid), "/T", "/F"])) == 0
+	return false
 
 
 static func _ensure_executable_permission(bin_path: String) -> void:

@@ -163,7 +163,11 @@ func save_to_project_settings() -> Error:
 	ProjectSettings.set_setting(SETTINGS_PREFIX + "templates", templates.duplicate(true))
 	if ProjectSettings.has_setting(EXTERNAL_API_KEY_SETTING):
 		ProjectSettings.clear(EXTERNAL_API_KEY_SETTING)
-	return ProjectSettings.save()
+	var save_err := ProjectSettings.save()
+	if save_err == OK and Engine.is_editor_hint():
+		# Clear stale runtime overrides when saving defaults in the editor so F5 matches editor settings.
+		clear_user_overrides(true)
+	return save_err
 
 
 func _load_private_api_key() -> String:
@@ -220,6 +224,42 @@ func save_user_overrides() -> Error:
 	cf.set_value(USER_CONFIG_SECTION, "use_grammar", use_grammar)
 	cf.set_value(USER_CONFIG_SECTION, "lazy_start", lazy_start)
 	return cf.save(USER_CONFIG_PATH)
+
+
+func save_user_enabled_override() -> Error:
+	var dir_path := USER_CONFIG_PATH.get_base_dir()
+	if not DirAccess.dir_exists_absolute(dir_path):
+		var mkdir_error := DirAccess.make_dir_recursive_absolute(dir_path)
+		if mkdir_error != OK:
+			return mkdir_error
+
+	var cf := ConfigFile.new()
+	if FileAccess.file_exists(USER_CONFIG_PATH):
+		var load_error := cf.load(USER_CONFIG_PATH)
+		if load_error != OK:
+			return load_error
+	cf.set_value(USER_CONFIG_SECTION, "enabled", enabled)
+	return cf.save(USER_CONFIG_PATH)
+
+
+func clear_user_overrides(preserve_api_key: bool = true) -> Error:
+	if not FileAccess.file_exists(USER_CONFIG_PATH):
+		return OK
+	var cf := ConfigFile.new()
+	var load_error := cf.load(USER_CONFIG_PATH)
+	if load_error != OK:
+		return load_error
+
+	var saved_key := ""
+	if preserve_api_key:
+		saved_key = str(cf.get_value(USER_CONFIG_SECTION, "external_api_key", ""))
+
+	if not saved_key.is_empty():
+		var clean_cf := ConfigFile.new()
+		clean_cf.set_value(USER_CONFIG_SECTION, "external_api_key", saved_key)
+		return clean_cf.save(USER_CONFIG_PATH)
+
+	return DirAccess.remove_absolute(ProjectSettings.globalize_path(USER_CONFIG_PATH))
 
 
 func _apply_user_overrides() -> void:

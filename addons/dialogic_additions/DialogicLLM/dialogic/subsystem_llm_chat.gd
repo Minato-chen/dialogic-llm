@@ -27,6 +27,7 @@ var _session_active: bool = false
 var _session_character: DialogicCharacter = null
 var _session_character_key: String = ""
 var _session_extra_context: String = ""
+var _session_opening_line: String = ""
 var _session_fallback_text: String = ""
 var _session_max_turns: int = 10
 var _session_turns_used: int = 0
@@ -130,7 +131,7 @@ func set_enabled(enabled: bool, persist_user_setting: bool = true) -> void:
 		config = DialogicLLMConfig.load_effective()
 	config.enabled = enabled
 	if persist_user_setting:
-		var save_error := config.save_user_overrides()
+		var save_error := config.save_user_enabled_override()
 		if save_error != OK:
 			push_error("Could not save DialogicLLM user settings: %s" % error_string(save_error))
 	if enabled and not config.lazy_start:
@@ -247,6 +248,7 @@ func start_chat_session(
 	_session_character = character
 	_session_character_key = _migrate_legacy_character_key(character)
 	_session_extra_context = _parse_dialogic_vars(extra_context)
+	_session_opening_line = ""
 	_session_fallback_text = _parse_dialogic_vars(fallback_text)
 	var npc_profile := _extract_npc_profile(character)
 	var gen_params := config.resolve_generation_params(npc_profile) if config != null else {"default_max_turns": 10}
@@ -289,12 +291,10 @@ func start_chat_session(
 
 	var parsed_opening := _parse_dialogic_vars(opening_line)
 	if not parsed_opening.is_empty():
+		_session_opening_line = parsed_opening
 		if dialogic.has_subsystem("Text"):
 			# Use instant=true so Dialogic keeps current_state == WAITING instead of sticking in REVEALING_TEXT.
 			dialogic.Text.update_dialog_text(parsed_opening, true, false)
-		var hist := _get_history_for(_session_character_key)
-		if hist.is_empty():
-			hist.append({"role": "assistant", "content": parsed_opening})
 
 	var bar := _ensure_input_bar()
 	bar.reset_leave_button_label()
@@ -312,6 +312,7 @@ func abort_active_session(reason: String = "aborted") -> void:
 	_paused_input_bar_was_visible = false
 	var was_active := _session_active
 	_session_active = false
+	_session_opening_line = ""
 	_pending_user_message = ""
 	if http_client != null and http_client.is_busy():
 		http_client.cancel()
@@ -417,6 +418,9 @@ func _on_input_bar_message_submitted(user_text: String) -> void:
 		npc_facts = raw_npc_facts
 
 	var effective_extra := _session_extra_context
+	if not _session_opening_line.is_empty():
+		var opening_hint := "本轮开场你刚对玩家说过：「%s」" % _session_opening_line
+		effective_extra = opening_hint if effective_extra.is_empty() else opening_hint + "\n" + effective_extra
 	if _session_max_turns > 0 and _session_turns_used >= _session_max_turns:
 		# Only instruct the LLM to improvise a farewell when no deterministic farewell text is configured;
 		# otherwise the configured farewell is appended after the model's answer to avoid double goodbyes.
@@ -544,6 +548,7 @@ func _end_session(reason: String) -> void:
 	_session_token += 1
 	_paused_input_bar_was_visible = false
 	_session_active = false
+	_session_opening_line = ""
 	_pending_user_message = ""
 	_disconnect_fallback_advance()
 	if _input_bar != null:

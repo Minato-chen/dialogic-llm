@@ -158,12 +158,17 @@ static func trim_history(history: Array, max_turns: int) -> Array:
 	if max_turns <= 0 or history.is_empty():
 		return []
 	var max_messages := max_turns * 2
-	if history.size() <= max_messages:
-		return history.duplicate(true)
-	var start_idx := history.size() - max_messages
-	if start_idx < history.size() and history[start_idx] is Dictionary:
-		if str(history[start_idx].get("role", "")) == "assistant" and start_idx + 1 < history.size():
+	var start_idx := maxi(history.size() - max_messages, 0)
+	# Always strip leading orphan assistant turns so strict chat templates (Mistral/Gemma/DeepSeek)
+	# always receive system -> user -> assistant alternation even before the window overflows.
+	while start_idx < history.size():
+		var item: Variant = history[start_idx]
+		if item is Dictionary and str(item.get("role", "")) == "assistant":
 			start_idx += 1
+		else:
+			break
+	if start_idx >= history.size():
+		return []
 	return history.slice(start_idx).duplicate(true)
 
 
