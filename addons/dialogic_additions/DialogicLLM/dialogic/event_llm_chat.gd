@@ -27,8 +27,7 @@ var character_identifier: String = "":
 ################################################################################
 
 func _execute() -> void:
-	if character == null and not character_identifier.is_empty():
-		character = DialogicResourceUtil.get_character_resource(character_identifier)
+	var target_character := _resolve_runtime_character()
 
 	var llm_subsystem := dialogic.get_subsystem("LLMChat")
 	if llm_subsystem == null:
@@ -45,12 +44,23 @@ func _execute() -> void:
 		llm_subsystem.session_finished.connect(_on_session_finished, CONNECT_ONE_SHOT)
 
 	llm_subsystem.start_chat_session(
-		character,
+		target_character,
 		opening_line,
 		extra_context,
 		max_turns,
 		fallback_text
 	)
+
+
+func _resolve_runtime_character() -> DialogicCharacter:
+	if "{" in character_identifier:
+		var resolved_id := character_identifier
+		if dialogic != null and dialogic.has_subsystem("VAR"):
+			resolved_id = dialogic.VAR.parse_variables(resolved_id).strip_edges()
+		return DialogicResourceUtil.get_character_resource(resolved_id)
+	if character == null and not character_identifier.is_empty():
+		character = DialogicResourceUtil.get_character_resource(character_identifier)
+	return character
 
 
 func _on_session_finished(reason: String) -> void:

@@ -258,6 +258,10 @@ func _step_health_probe(delta: float) -> void:
 				set_process(false)
 				_set_state(ServerState.READY, "LLM server ready at " + active_base_url)
 				return
+			if code == 401 and _config and _config.backend_mode == DialogicLLMConfig.BACKEND_EXTERNAL:
+				set_process(false)
+				_set_state(ServerState.DEGRADED, "External LLM authentication failed (HTTP 401: check API key)")
+				return
 			# 503 means llama-server is still loading the GGUF model; keep polling.
 			# External OpenAI-compatible servers (e.g. Ollama, OpenAI /v1) often return 404/405 on .../health; fall back to /v1/models.
 			if (code == 404 or code == 405) and _config and _config.backend_mode == DialogicLLMConfig.BACKEND_EXTERNAL and _probe_path.ends_with("/health"):

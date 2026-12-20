@@ -51,13 +51,12 @@ func _execute() -> void:
 			else:
 				llm_sub.set_group_fact(gid, key, fact_text)
 		Scope.CHARACTER:
-			if character == null and not character_identifier.is_empty():
-				character = DialogicResourceUtil.get_character_resource(character_identifier)
-			if character == null:
+			var target_character := _resolve_runtime_character()
+			if target_character == null:
 				push_warning("[DialogicLLM] [llm_fact] skipped: Character scope requires a valid character.")
 				finish()
 				return
-			var char_key: String = llm_sub.resolve_character_key(character)
+			var char_key: String = llm_sub.resolve_character_key(target_character)
 			if remove_fact or fact_text.strip_edges().is_empty():
 				llm_sub.remove_character_fact(char_key, key)
 			else:
@@ -66,6 +65,17 @@ func _execute() -> void:
 				llm_sub.clear_character_history(char_key)
 
 	finish()
+
+
+func _resolve_runtime_character() -> DialogicCharacter:
+	if "{" in character_identifier:
+		var resolved_id := character_identifier
+		if dialogic != null and dialogic.has_subsystem("VAR"):
+			resolved_id = dialogic.VAR.parse_variables(resolved_id).strip_edges()
+		return DialogicResourceUtil.get_character_resource(resolved_id)
+	if character == null and not character_identifier.is_empty():
+		character = DialogicResourceUtil.get_character_resource(character_identifier)
+	return character
 
 
 func _init() -> void:

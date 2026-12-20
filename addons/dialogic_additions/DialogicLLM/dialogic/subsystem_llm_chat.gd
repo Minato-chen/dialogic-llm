@@ -342,12 +342,20 @@ func _run_fallback_flow() -> void:
 		return
 
 	dialogic.current_state = DialogicGameHandler.States.REVEALING_TEXT
-	dialogic.Text.update_dialog_text(_session_fallback_text, false, false)
 	_waiting_fallback_advance = true
+	if not dialogic.Text.text_finished.is_connected(_on_fallback_text_finished):
+		dialogic.Text.text_finished.connect(_on_fallback_text_finished)
+	dialogic.Text.update_dialog_text(_session_fallback_text, false, false)
 	if dialogic.has_subsystem("Inputs") and not dialogic.Inputs.dialogic_action.is_connected(_on_fallback_dialogic_action):
 		dialogic.Inputs.dialogic_action.connect(_on_fallback_dialogic_action)
 	else:
+		_disconnect_fallback_advance()
 		_end_session("fallback_done")
+
+
+func _on_fallback_text_finished(_info: Dictionary) -> void:
+	if _waiting_fallback_advance and dialogic != null and dialogic.current_state == DialogicGameHandler.States.REVEALING_TEXT:
+		dialogic.current_state = DialogicGameHandler.States.IDLE
 
 
 func _on_fallback_dialogic_action() -> void:
@@ -363,6 +371,9 @@ func _on_fallback_dialogic_action() -> void:
 
 func _disconnect_fallback_advance() -> void:
 	_waiting_fallback_advance = false
+	if dialogic != null and dialogic.has_subsystem("Text"):
+		if dialogic.Text.text_finished.is_connected(_on_fallback_text_finished):
+			dialogic.Text.text_finished.disconnect(_on_fallback_text_finished)
 	if dialogic != null and dialogic.has_subsystem("Inputs"):
 		if dialogic.Inputs.dialogic_action.is_connected(_on_fallback_dialogic_action):
 			dialogic.Inputs.dialogic_action.disconnect(_on_fallback_dialogic_action)

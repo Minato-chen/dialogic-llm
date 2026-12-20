@@ -915,9 +915,14 @@ func _open_character_by_path(char_path: String) -> void:
 		return
 
 	if switching_character:
-		_sandbox_history.clear()
+		if _sandbox_http != null and _sandbox_http.is_busy():
+			_sandbox_http.cancel()
+		_sandbox_pending_input = ""
 		_sandbox_active_user_msg = ""
+		_sandbox_history.clear()
 		_sandbox_output.text = ""
+		_sandbox_send_btn.disabled = false
+		_sandbox_status_label.text = "输入测试句以验证当前角色约束（不写入游戏存档）"
 
 	_loading = true
 	_npc_header_label.text = "%s（%s）" % [c.display_name, _selected_character_path.get_file()]
@@ -1608,9 +1613,13 @@ func _on_sandbox_send_pressed() -> void:
 
 
 func _on_sandbox_clear_pressed() -> void:
+	if _sandbox_http != null and _sandbox_http.is_busy():
+		_sandbox_http.cancel()
+	_sandbox_pending_input = ""
 	_sandbox_history.clear()
 	_sandbox_active_user_msg = ""
 	_sandbox_output.text = ""
+	_sandbox_send_btn.disabled = false
 	_sandbox_status_label.text = "已清空当前角色试聊记录"
 
 
