@@ -266,6 +266,12 @@ func _step_health_probe(delta: float) -> void:
 					_probe_path = fallback["path"]
 					_poll_cooldown = 0.05
 					return
+			# Some external cloud proxies disable /v1/models (403/404) while /v1/chat/completions works.
+			# Keep 401 strictly failing so invalid API keys still degrade cleanly.
+			if (code == 403 or code == 404) and _config and _config.backend_mode == DialogicLLMConfig.BACKEND_EXTERNAL and _probe_path.ends_with("/models"):
+				set_process(false)
+				_set_state(ServerState.READY, "LLM server reachable at %s (models probe HTTP %d)" % [active_base_url, code])
+				return
 			_poll_cooldown = HEALTH_POLL_INTERVAL_SEC
 		else:
 			_reset_probe()

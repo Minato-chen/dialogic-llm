@@ -41,6 +41,7 @@ enum ViewMode {
 @onready var _presence_spin: SpinBox = %PresencePenaltySpin
 @onready var _frequency_spin: SpinBox = %FrequencyPenaltySpin
 @onready var _grammar_check: CheckBox = %GrammarCheck
+@onready var _lazy_start_check: CheckBox = %LazyStartCheck
 @onready var _input_bar_scene_edit: LineEdit = %InputBarSceneEdit
 
 # Left folder-style tree navigation
@@ -418,6 +419,7 @@ func _sync_settings_ui_from_config() -> void:
 	_presence_spin.value = _config.presence_penalty
 	_frequency_spin.value = _config.frequency_penalty
 	_grammar_check.button_pressed = _config.use_grammar
+	_lazy_start_check.button_pressed = _config.lazy_start
 	_input_bar_scene_edit.text = _config.input_bar_scene_path
 	_loading = prev_loading
 
@@ -460,6 +462,7 @@ func _save_config_from_ui() -> void:
 	_config.presence_penalty = float(_presence_spin.value)
 	_config.frequency_penalty = float(_frequency_spin.value)
 	_config.use_grammar = _grammar_check.button_pressed
+	_config.lazy_start = _lazy_start_check.button_pressed
 	_config.input_bar_scene_path = _input_bar_scene_edit.text.strip_edges()
 
 	var gblock := _global_block_editor.get_block()

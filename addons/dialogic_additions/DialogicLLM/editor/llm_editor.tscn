@@ -694,6 +694,15 @@ layout_mode = 2
 button_pressed = true
 text = "启用第一行 [ACTION|portrait] 语法约束"
 
+[node name="LazyStartLabel" type="Label" parent="SettingsDialog/DialogScroll/DialogVBox/AdvancedBox"]
+layout_mode = 2
+text = "按需懒启动"
+
+[node name="LazyStartCheck" type="CheckBox" parent="SettingsDialog/DialogScroll/DialogVBox/AdvancedBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "首次进入自由对话或调用 warm_up() 时再加载模型（省内存）"
+
 [node name="InputBarSceneLabel" type="Label" parent="SettingsDialog/DialogScroll/DialogVBox/AdvancedBox"]
 layout_mode = 2
 text = "自定义输入条场景"

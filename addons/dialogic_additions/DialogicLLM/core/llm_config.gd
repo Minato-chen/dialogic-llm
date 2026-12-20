@@ -44,6 +44,7 @@ var max_history_turns: int = 8
 var default_farewell_text: String = DEFAULT_FAREWELL_TEXT
 var request_timeout_sec: float = 25.0
 var startup_timeout_sec: float = 30.0
+var lazy_start: bool = false
 var input_bar_scene_path: String = ""
 
 # Layer 1 (Global): unified block = global_constraint (prompt_text) + global_entries (Array[{key, value}]) + default_farewell_text
@@ -87,6 +88,7 @@ static func load_project_defaults() -> DialogicLLMConfig:
 	cfg.default_farewell_text = str(ProjectSettings.get_setting(SETTINGS_PREFIX + "default_farewell_text", DEFAULT_FAREWELL_TEXT))
 	cfg.request_timeout_sec = float(ProjectSettings.get_setting(SETTINGS_PREFIX + "request_timeout_sec", 25.0))
 	cfg.startup_timeout_sec = float(ProjectSettings.get_setting(SETTINGS_PREFIX + "startup_timeout_sec", 30.0))
+	cfg.lazy_start = bool(ProjectSettings.get_setting(SETTINGS_PREFIX + "lazy_start", false))
 	cfg.input_bar_scene_path = str(ProjectSettings.get_setting(SETTINGS_PREFIX + "input_bar_scene_path", ""))
 	cfg.global_constraint = str(ProjectSettings.get_setting(SETTINGS_PREFIX + "global_constraint", DEFAULT_GLOBAL_CONSTRAINT))
 
@@ -153,6 +155,7 @@ func save_to_project_settings() -> Error:
 	ProjectSettings.set_setting(SETTINGS_PREFIX + "default_farewell_text", default_farewell_text)
 	ProjectSettings.set_setting(SETTINGS_PREFIX + "request_timeout_sec", request_timeout_sec)
 	ProjectSettings.set_setting(SETTINGS_PREFIX + "startup_timeout_sec", startup_timeout_sec)
+	ProjectSettings.set_setting(SETTINGS_PREFIX + "lazy_start", lazy_start)
 	ProjectSettings.set_setting(SETTINGS_PREFIX + "input_bar_scene_path", input_bar_scene_path)
 	ProjectSettings.set_setting(SETTINGS_PREFIX + "global_constraint", global_constraint)
 	ProjectSettings.set_setting(SETTINGS_PREFIX + "global_entries", normalize_entries(global_entries))
@@ -215,6 +218,7 @@ func save_user_overrides() -> Error:
 	cf.set_value(USER_CONFIG_SECTION, "model_path", model_path)
 	cf.set_value(USER_CONFIG_SECTION, "gpu_layers", gpu_layers)
 	cf.set_value(USER_CONFIG_SECTION, "use_grammar", use_grammar)
+	cf.set_value(USER_CONFIG_SECTION, "lazy_start", lazy_start)
 	return cf.save(USER_CONFIG_PATH)
 
 
@@ -233,6 +237,7 @@ func _apply_user_overrides() -> void:
 	model_path = str(cf.get_value(USER_CONFIG_SECTION, "model_path", model_path))
 	gpu_layers = int(cf.get_value(USER_CONFIG_SECTION, "gpu_layers", gpu_layers))
 	use_grammar = bool(cf.get_value(USER_CONFIG_SECTION, "use_grammar", use_grammar))
+	lazy_start = bool(cf.get_value(USER_CONFIG_SECTION, "lazy_start", lazy_start))
 
 
 func get_global_block() -> Dictionary:
@@ -536,6 +541,63 @@ static func is_npc_configured(raw: Dictionary) -> bool:
 	if not (norm["entries"] as Array).is_empty():
 		return true
 	return false
+
+
+## Encode multiline / quoted text into a single-line Dialogic shortcode value so newlines and quotes
+## never corrupt .dtl timeline files. Paired with unescape_shortcode_text().
+static func escape_shortcode_text(raw: String) -> String:
+	if raw.is_empty():
+		return ""
+	var normalized := raw.replace("\r\n", "\n").replace("\r", "\n")
+	var out := ""
+	for i in range(normalized.length()):
+		var ch := normalized[i]
+		match ch:
+			"\\":
+				out += "\\\\"
+			"\"":
+				out += "\\\""
+			"\n":
+				out += "\\n"
+			_:
+				out += ch
+	# Dialogic's shortcode regex uses (?<!\\)" so a trailing "\\" before the closing quote would break parsing.
+	if out.ends_with("\\\\"):
+		out = out.substr(0, out.length() - 2) + "\\x5c"
+	return out
+
+
+## Reverse escape_shortcode_text() after Dialogic's load_from_shortcode_parameters() has already
+## unescaped '\"' -> '"'. Single-pass decoding preserves literal "\\n" sequences accurately.
+static func unescape_shortcode_text(raw: String) -> String:
+	if raw.is_empty() or not ("\\" in raw):
+		return raw
+	var out := ""
+	var i := 0
+	var n := raw.length()
+	while i < n:
+		var ch := raw[i]
+		if ch == "\\" and i + 1 < n:
+			var nxt := raw[i + 1]
+			if nxt == "n":
+				out += "\n"
+				i += 2
+				continue
+			elif nxt == "\\":
+				out += "\\"
+				i += 2
+				continue
+			elif nxt == "\"":
+				out += "\""
+				i += 2
+				continue
+			elif nxt == "x" and i + 3 < n and raw.substr(i, 4) == "\\x5c":
+				out += "\\"
+				i += 4
+				continue
+		out += ch
+		i += 1
+	return out
 
 
 static func resolve_filesystem_path(raw_path: String) -> String:

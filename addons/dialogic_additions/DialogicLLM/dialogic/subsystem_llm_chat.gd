@@ -59,7 +59,7 @@ func _post_install() -> void:
 	protocol_parser.header_parsed.connect(_on_protocol_header_parsed)
 	protocol_parser.body_chunk.connect(_on_protocol_body_chunk)
 
-	if not Engine.is_editor_hint() and config.enabled:
+	if not Engine.is_editor_hint() and config.enabled and not config.lazy_start:
 		process_manager.start_server(config)
 	_sync_dialogic_variable()
 
@@ -133,10 +133,25 @@ func set_enabled(enabled: bool, persist_user_setting: bool = true) -> void:
 		var save_error := config.save_user_overrides()
 		if save_error != OK:
 			push_error("Could not save DialogicLLM user settings: %s" % error_string(save_error))
-	if enabled:
+	if enabled and not config.lazy_start:
 		process_manager.start_server(config)
-	else:
+	elif not enabled:
 		abort_active_session("disabled")
+		process_manager.stop_server()
+	_sync_dialogic_variable()
+
+
+func warm_up() -> void:
+	if not is_enabled() or process_manager == null:
+		return
+	var st := get_server_state()
+	if st == DialogicLLamaProcessManager.ServerState.DISABLED or st == DialogicLLamaProcessManager.ServerState.DEGRADED:
+		process_manager.start_server(config)
+
+
+func unload_server() -> void:
+	abort_active_session("unloaded")
+	if process_manager != null:
 		process_manager.stop_server()
 	_sync_dialogic_variable()
 
@@ -148,9 +163,9 @@ func apply_config(new_config: DialogicLLMConfig, persist_user_setting: bool = tr
 		if save_error != OK:
 			push_error("Could not save DialogicLLM user settings: %s" % error_string(save_error))
 	abort_active_session("reconfigured")
-	if config.enabled:
+	if config.enabled and not config.lazy_start:
 		process_manager.start_server(config)
-	else:
+	elif not config.enabled:
 		process_manager.stop_server()
 	_sync_dialogic_variable()
 
@@ -205,7 +220,7 @@ func remove_character_fact(character_key: String, key: String) -> void:
 
 
 func resolve_character_key(character: DialogicCharacter) -> String:
-	return _resolve_character_key(character)
+	return _migrate_legacy_character_key(character)
 
 
 func is_session_active() -> bool:
@@ -230,7 +245,7 @@ func start_chat_session(
 	var my_token := _session_token
 	_session_active = true
 	_session_character = character
-	_session_character_key = _resolve_character_key(character)
+	_session_character_key = _migrate_legacy_character_key(character)
 	_session_extra_context = _parse_dialogic_vars(extra_context)
 	_session_fallback_text = _parse_dialogic_vars(fallback_text)
 	var npc_profile := _extract_npc_profile(character)
@@ -245,6 +260,10 @@ func start_chat_session(
 	await _prepare_dialogic_stage(character)
 	if not _session_active or _session_token != my_token:
 		return
+
+	# When lazy_start is enabled, boot the backend on demand when the player actually enters chat.
+	if is_enabled() and config != null and config.lazy_start and get_server_state() == DialogicLLamaProcessManager.ServerState.DISABLED:
+		process_manager.start_server(config)
 
 	# If the local server is still cold-starting (e.g. player talked to an NPC right after launch),
 	# show a cancelable waiting state until READY/DEGRADED instead of immediately falling back.
@@ -593,12 +612,36 @@ func _format_turn_status(prefix: String) -> String:
 	return prefix
 
 
+func _migrate_legacy_character_key(character: DialogicCharacter) -> String:
+	var key := _resolve_character_key(character)
+	if character == null or character.resource_path.is_empty() or character.resource_path == key:
+		return key
+	var legacy_key := character.resource_path
+	if conversation_histories.has(legacy_key):
+		if not conversation_histories.has(key):
+			conversation_histories[key] = conversation_histories[legacy_key]
+		conversation_histories.erase(legacy_key)
+	if character_facts.has(legacy_key) and character_facts[legacy_key] is Dictionary:
+		if not character_facts.has(key) or not (character_facts[key] is Dictionary):
+			character_facts[key] = {}
+		var dst: Dictionary = character_facts[key]
+		var src: Dictionary = character_facts[legacy_key]
+		for fk in src.keys():
+			if not dst.has(fk):
+				dst[fk] = src[fk]
+		character_facts.erase(legacy_key)
+	return key
+
+
 static func _resolve_character_key(character: DialogicCharacter) -> String:
 	if character == null:
 		return "_default_npc"
+	var identifier := character.get_identifier().strip_edges()
+	if not identifier.is_empty():
+		return identifier
 	if not character.resource_path.is_empty():
 		return character.resource_path
-	return character.get_identifier()
+	return "_default_npc"
 
 
 static func _get_character_display_name(character: DialogicCharacter) -> String:

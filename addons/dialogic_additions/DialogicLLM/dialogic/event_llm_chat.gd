@@ -59,6 +59,20 @@ func _on_session_finished(reason: String) -> void:
 		return
 	finish()
 
+
+func _clear_state() -> void:
+	# Dialogic.end_timeline() passes TIMELINE_INFO_ONLY which skips Subsystem._clear_state()
+	# and only invokes event._clear_state(); ensure the floating input bar and active request clean up.
+	if dialogic == null:
+		return
+	var llm_subsystem := dialogic.get_subsystem("LLMChat")
+	if llm_subsystem == null:
+		return
+	if llm_subsystem.session_finished.is_connected(_on_session_finished):
+		llm_subsystem.session_finished.disconnect(_on_session_finished)
+	if llm_subsystem.is_session_active():
+		llm_subsystem.abort_active_session("cleared")
+
 #endregion
 
 
@@ -90,6 +104,27 @@ func get_shortcode_parameters() -> Dictionary:
 		"max_turns": {"property": "max_turns", "default": -1},
 		"extra_context": {"property": "extra_context", "default": ""},
 	}
+
+
+func to_text() -> String:
+	var orig_opening := opening_line
+	var orig_fallback := fallback_text
+	var orig_extra := extra_context
+	opening_line = DialogicLLMConfig.escape_shortcode_text(orig_opening)
+	fallback_text = DialogicLLMConfig.escape_shortcode_text(orig_fallback)
+	extra_context = DialogicLLMConfig.escape_shortcode_text(orig_extra)
+	var serialized := super.to_text()
+	opening_line = orig_opening
+	fallback_text = orig_fallback
+	extra_context = orig_extra
+	return serialized
+
+
+func from_text(string: String) -> void:
+	super.from_text(string)
+	opening_line = DialogicLLMConfig.unescape_shortcode_text(opening_line)
+	fallback_text = DialogicLLMConfig.unescape_shortcode_text(fallback_text)
+	extra_context = DialogicLLMConfig.unescape_shortcode_text(extra_context)
 
 #endregion
 

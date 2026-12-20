@@ -21,6 +21,16 @@ func _ready() -> void:
 	hide_bar()
 
 
+func _input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if event is InputEventKey:
+		var key_ev := event as InputEventKey
+		if key_ev.pressed and not key_ev.echo and key_ev.keycode == KEY_ESCAPE:
+			get_viewport().set_input_as_handled()
+			leave_requested.emit()
+
+
 func set_max_input_chars(limit: int) -> void:
 	_max_input_chars = maxi(limit, 0)
 	_input_edit.max_length = _max_input_chars

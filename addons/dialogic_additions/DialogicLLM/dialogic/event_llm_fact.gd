@@ -53,6 +53,10 @@ func _execute() -> void:
 		Scope.CHARACTER:
 			if character == null and not character_identifier.is_empty():
 				character = DialogicResourceUtil.get_character_resource(character_identifier)
+			if character == null:
+				push_warning("[DialogicLLM] [llm_fact] skipped: Character scope requires a valid character.")
+				finish()
+				return
 			var char_key: String = llm_sub.resolve_character_key(character)
 			if remove_fact or fact_text.strip_edges().is_empty():
 				llm_sub.remove_character_fact(char_key, key)
@@ -94,6 +98,23 @@ func get_shortcode_parameters() -> Dictionary:
 		"remove": {"property": "remove_fact", "default": false},
 		"clear_history": {"property": "clear_character_history", "default": false},
 	}
+
+
+func to_text() -> String:
+	var orig_key := fact_key
+	var orig_text := fact_text
+	fact_key = DialogicLLMConfig.escape_shortcode_text(orig_key)
+	fact_text = DialogicLLMConfig.escape_shortcode_text(orig_text)
+	var serialized := super.to_text()
+	fact_key = orig_key
+	fact_text = orig_text
+	return serialized
+
+
+func from_text(string: String) -> void:
+	super.from_text(string)
+	fact_key = DialogicLLMConfig.unescape_shortcode_text(fact_key)
+	fact_text = DialogicLLMConfig.unescape_shortcode_text(fact_text)
 
 
 func build_event_editor() -> void:
