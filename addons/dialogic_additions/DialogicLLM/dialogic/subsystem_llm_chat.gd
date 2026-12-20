@@ -122,7 +122,7 @@ func get_status_text() -> String:
 		DialogicLLamaProcessManager.ServerState.DEGRADED:
 			return "已降级回预设对话（%s）" % process_manager.last_error
 		_:
-			return "已关闭"
+			return "待机中（对话时自动加载）"
 
 
 func set_enabled(enabled: bool, persist_user_setting: bool = true) -> void:
@@ -165,7 +165,7 @@ func apply_config(new_config: DialogicLLMConfig, persist_user_setting: bool = tr
 	abort_active_session("reconfigured")
 	if config.enabled and not config.lazy_start:
 		process_manager.start_server(config)
-	elif not config.enabled:
+	else:
 		process_manager.stop_server()
 	_sync_dialogic_variable()
 
@@ -261,8 +261,8 @@ func start_chat_session(
 	if not _session_active or _session_token != my_token:
 		return
 
-	# When lazy_start is enabled, boot the backend on demand when the player actually enters chat.
-	if is_enabled() and config != null and config.lazy_start and get_server_state() == DialogicLLamaProcessManager.ServerState.DISABLED:
+	# Boot the backend on demand whenever LLM is enabled but currently idle (lazy_start or after unload_server()).
+	if is_enabled() and config != null and get_server_state() == DialogicLLamaProcessManager.ServerState.DISABLED:
 		process_manager.start_server(config)
 
 	# If the local server is still cold-starting (e.g. player talked to an NPC right after launch),

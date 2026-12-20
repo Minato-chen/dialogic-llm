@@ -619,7 +619,7 @@ static func discover_model_path(raw_path: String) -> String:
 		return ""
 
 	var direct := resolve_filesystem_path(trimmed)
-	if not direct.is_empty() and FileAccess.file_exists(direct):
+	if not direct.is_empty() and not direct.begins_with("res://") and not direct.begins_with("user://") and FileAccess.file_exists(direct):
 		return direct
 
 	# In exported PCK builds, res:// files are packed and unreadable by external llama-server.
