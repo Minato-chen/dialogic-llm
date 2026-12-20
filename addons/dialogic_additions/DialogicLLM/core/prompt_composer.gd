@@ -2,7 +2,7 @@
 class_name DialogicLLMPromptComposer
 extends RefCounted
 
-const MAX_BODY_CHARS_IN_GRAMMAR := 400
+const MAX_BODY_CHARS_IN_GRAMMAR := 2000
 
 
 ## Compose the full system prompt from 3 unified constraint blocks:

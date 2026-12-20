@@ -304,13 +304,29 @@ static func parse_url(base_url: String, append_path: String = "") -> Dictionary:
 
 	var host := authority
 	var port := 443 if use_tls else 80
-	var colon_idx := authority.rfind(":")
-	if colon_idx != -1:
-		host = authority.substr(0, colon_idx)
-		var port_str := authority.substr(colon_idx + 1)
-		if not port_str.is_valid_int():
+	if authority.begins_with("["):
+		var close_bracket := authority.find("]")
+		if close_bracket == -1:
 			return {}
-		port = port_str.to_int()
+		host = authority.substr(1, close_bracket - 1)
+		var after := authority.substr(close_bracket + 1)
+		if not after.is_empty():
+			if not after.begins_with(":"):
+				return {}
+			var port_str := after.substr(1)
+			if not port_str.is_valid_int():
+				return {}
+			port = port_str.to_int()
+	else:
+		var colon_idx := authority.rfind(":")
+		if colon_idx != -1:
+			host = authority.substr(0, colon_idx)
+			var port_str := authority.substr(colon_idx + 1)
+			if not port_str.is_valid_int():
+				return {}
+			port = port_str.to_int()
+	if host.is_empty() or port <= 0 or port > 65535:
+		return {}
 
 	var full_path := base_path
 	if not append_path.is_empty():

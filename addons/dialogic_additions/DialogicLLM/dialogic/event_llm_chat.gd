@@ -36,6 +36,11 @@ func _execute() -> void:
 		finish()
 		return
 
+	# Abort any previous session BEFORE connecting our one-shot listener so the old
+	# session's "replaced" signal cannot prematurely finish this newly started event.
+	if llm_subsystem.is_session_active():
+		llm_subsystem.abort_active_session("replaced")
+
 	if not llm_subsystem.session_finished.is_connected(_on_session_finished):
 		llm_subsystem.session_finished.connect(_on_session_finished, CONNECT_ONE_SHOT)
 
@@ -48,7 +53,10 @@ func _execute() -> void:
 	)
 
 
-func _on_session_finished(_reason: String) -> void:
+func _on_session_finished(reason: String) -> void:
+	# External lifecycle resets (clear/load/replace) already own timeline flow; do not call finish().
+	if reason == "cleared" or reason == "state_loaded" or reason == "replaced":
+		return
 	finish()
 
 #endregion

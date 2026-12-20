@@ -347,7 +347,10 @@ func _cleanup_runtime_record_if_stale(path: String) -> void:
 		return
 
 	# Verify the recorded port still responds like a llama-server before killing to guard against OS PID reuse.
+	# If the owner is dead and the port is no longer a llama-server, remove the stale record so it stops
+	# wasting health-probe time on every future launch.
 	if not _quick_verify_local_health(stale_port):
+		_clear_runtime_file_if_contents_match(path, contents)
 		return
 	if not _runtime_file_matches_contents(path, contents):
 		return

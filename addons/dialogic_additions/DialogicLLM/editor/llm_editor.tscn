@@ -693,3 +693,13 @@ unique_name_in_owner = true
 layout_mode = 2
 button_pressed = true
 text = "启用第一行 [ACTION|portrait] 语法约束"
+
+[node name="InputBarSceneLabel" type="Label" parent="SettingsDialog/DialogScroll/DialogVBox/AdvancedBox"]
+layout_mode = 2
+text = "自定义输入条场景"
+
+[node name="InputBarSceneEdit" type="LineEdit" parent="SettingsDialog/DialogScroll/DialogVBox/AdvancedBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "留空使用内置 UI（可填自定义 .tscn 路径）"

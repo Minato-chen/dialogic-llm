@@ -41,6 +41,7 @@ enum ViewMode {
 @onready var _presence_spin: SpinBox = %PresencePenaltySpin
 @onready var _frequency_spin: SpinBox = %FrequencyPenaltySpin
 @onready var _grammar_check: CheckBox = %GrammarCheck
+@onready var _input_bar_scene_edit: LineEdit = %InputBarSceneEdit
 
 # Left folder-style tree navigation
 @onready var _new_group_btn: Button = %NewGroupButton
@@ -193,10 +194,15 @@ func _ready() -> void:
 	_advanced_box.visible = false
 
 	_settings_btn.pressed.connect(func():
+		_sync_settings_ui_from_config()
 		_update_status_summary()
 		_settings_dialog.popup_centered()
 	)
 	_settings_dialog.confirmed.connect(_save_config_from_ui)
+	_settings_dialog.canceled.connect(func():
+		_sync_settings_ui_from_config()
+		_update_status_summary()
+	)
 
 	_advanced_toggle_btn.toggled.connect(func(on: bool):
 		_advanced_box.visible = on
@@ -389,9 +395,11 @@ func _save() -> void:
 #region LOAD & SAVE
 ################################################################################
 
-func _load_all() -> void:
+func _sync_settings_ui_from_config() -> void:
+	if _config == null:
+		return
+	var prev_loading := _loading
 	_loading = true
-	_config = DialogicLLMConfig.load_project_defaults()
 	_enabled_check.button_pressed = _config.enabled
 	_backend_option.select(1 if _config.backend_mode == DialogicLLMConfig.BACKEND_EXTERNAL else 0)
 	_model_edit.text = _config.model_path
@@ -410,6 +418,14 @@ func _load_all() -> void:
 	_presence_spin.value = _config.presence_penalty
 	_frequency_spin.value = _config.frequency_penalty
 	_grammar_check.button_pressed = _config.use_grammar
+	_input_bar_scene_edit.text = _config.input_bar_scene_path
+	_loading = prev_loading
+
+
+func _load_all() -> void:
+	_loading = true
+	_config = DialogicLLMConfig.load_project_defaults()
+	_sync_settings_ui_from_config()
 
 	_global_block_editor.set_block(
 		_config.global_constraint,
@@ -444,6 +460,7 @@ func _save_config_from_ui() -> void:
 	_config.presence_penalty = float(_presence_spin.value)
 	_config.frequency_penalty = float(_frequency_spin.value)
 	_config.use_grammar = _grammar_check.button_pressed
+	_config.input_bar_scene_path = _input_bar_scene_edit.text.strip_edges()
 
 	var gblock := _global_block_editor.get_block()
 	_config.global_constraint = str(gblock["prompt_text"])
@@ -770,6 +787,11 @@ func _on_new_group_confirmed() -> void:
 	var gname := _new_group_name_edit.text.strip_edges()
 	if gid.is_empty():
 		return
+	if _config.character_groups.has(gid):
+		_open_group_by_id(gid)
+		_rebuild_nav_tree()
+		_top_status_label.text = "分组 ID「%s」已存在，已打开原分组（未覆盖）" % gid
+		return
 	if gname.is_empty():
 		gname = gid
 	_config.set_group(gid, gname, "", [], "")
@@ -781,6 +803,10 @@ func _on_new_group_confirmed() -> void:
 func _open_group_by_id(group_id: String) -> void:
 	if group_id.is_empty() or not _config.character_groups.has(group_id):
 		return
+	# Flush edits of the previously active group before overwriting _selected_group_id and UI fields.
+	if _view_mode == ViewMode.GROUP and not _selected_group_id.is_empty() and _selected_group_id != group_id:
+		_write_group_ui_into_config()
+		_save_config_from_ui()
 	_selected_group_id = group_id
 	var gdata := DialogicLLMConfig.normalize_group_block(group_id, _config.character_groups[group_id])
 	_group_id_label.text = "ID: " + _selected_group_id
