@@ -10,6 +10,8 @@ signal leave_requested
 @onready var _send_button: Button = %SendButton
 @onready var _leave_button: Button = %LeaveButton
 
+@export var close_on_escape: bool = true
+
 var _max_input_chars: int = 0
 
 
@@ -21,12 +23,15 @@ func _ready() -> void:
 	hide_bar()
 
 
-func _input(event: InputEvent) -> void:
-	if not visible:
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible or not close_on_escape:
 		return
 	if event is InputEventKey:
 		var key_ev := event as InputEventKey
 		if key_ev.pressed and not key_ev.echo and key_ev.keycode == KEY_ESCAPE:
+			# Do not close the conversation when Escape is cancelling an active IME candidate window.
+			if DisplayServer.has_method("ime_get_text") and not DisplayServer.ime_get_text().is_empty():
+				return
 			get_viewport().set_input_as_handled()
 			leave_requested.emit()
 
@@ -72,7 +77,8 @@ func set_ended_mode(status_text: String = "对话已结束，点击「离开」�
 	_leave_button.disabled = false
 	_leave_button.text = "离开对话"
 	_status_label.text = status_text
-	_leave_button.grab_focus()
+	if visible:
+		_leave_button.grab_focus()
 
 
 func reset_leave_button_label() -> void:

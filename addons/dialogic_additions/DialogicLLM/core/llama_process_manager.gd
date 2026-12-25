@@ -98,9 +98,10 @@ func stop_server() -> void:
 		_set_state(ServerState.DISABLED, "Server stopped")
 
 
-func report_runtime_failure(reason: String) -> void:
+func report_runtime_failure(reason: String, error_code: String = "") -> void:
 	if state == ServerState.DISABLED:
 		return
+	var is_transient := _is_transient_request_error(error_code)
 	if _config and _config.backend_mode == DialogicLLMConfig.BACKEND_MANAGED:
 		if _pid <= 0 or not OS.is_process_running(_pid):
 			if _restart_attempts < 1:
@@ -109,9 +110,46 @@ func report_runtime_failure(reason: String) -> void:
 				_using_cpu_fallback = next_gpu_layers == 0
 				_launch_managed_process(next_gpu_layers)
 				return
+			_cleanup_dead_or_degraded_managed_process()
 			_set_state(ServerState.DEGRADED, "llama-server crashed: " + reason)
 			return
+		if is_transient:
+			# Managed server is still alive; keep READY so subsequent chats recover instead of stranding a zombie process.
+			last_error = reason
+			return
+		_cleanup_dead_or_degraded_managed_process()
+		_set_state(ServerState.DEGRADED, reason)
+		return
+
+	if is_transient and state == ServerState.READY:
+		last_error = reason
+		return
 	_set_state(ServerState.DEGRADED, reason)
+
+
+func _cleanup_dead_or_degraded_managed_process() -> void:
+	var old_pid := _pid
+	var old_port := _port
+	if _pid > 0:
+		if OS.is_process_running(_pid):
+			OS.kill(_pid)
+		_pid = -1
+	_clear_runtime_file_if_owned(old_pid, old_port)
+	_port = 0
+
+
+static func _is_transient_request_error(error_code: String) -> bool:
+	return error_code in [
+		"TIMEOUT",
+		"PREMATURE_EOF",
+		"SSE_ERROR",
+		"API_ERROR",
+		"HTTP_429",
+		"HTTP_500",
+		"HTTP_502",
+		"HTTP_503",
+		"HTTP_504",
+	]
 
 
 func _start_external_probe() -> void:
@@ -263,8 +301,8 @@ func _step_health_probe(delta: float) -> void:
 				_set_state(ServerState.DEGRADED, "External LLM authentication failed (HTTP 401: check API key)")
 				return
 			# 503 means llama-server is still loading the GGUF model; keep polling.
-			# External OpenAI-compatible servers (e.g. Ollama, OpenAI /v1) often return 404/405 on .../health; fall back to /v1/models.
-			if (code == 404 or code == 405) and _config and _config.backend_mode == DialogicLLMConfig.BACKEND_EXTERNAL and _probe_path.ends_with("/health"):
+			# External OpenAI-compatible servers/proxies often return 400/403/404/405 on .../health; fall back to /v1/models.
+			if (code == 400 or code == 403 or code == 404 or code == 405) and _config and _config.backend_mode == DialogicLLMConfig.BACKEND_EXTERNAL and _probe_path.ends_with("/health"):
 				var fallback := DialogicLLamaHttpClient.parse_url(_config.external_base_url, "/v1/models")
 				if not fallback.is_empty() and fallback["path"] != _probe_path:
 					_probe_path = fallback["path"]

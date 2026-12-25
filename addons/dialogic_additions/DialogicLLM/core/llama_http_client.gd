@@ -170,6 +170,8 @@ func _drain_body_chunks() -> void:
 		_raw_buffer.append_array(chunk)
 		if _is_sse_response and _response_code >= 200 and _response_code < 300:
 			_consume_sse_lines()
+			if _phase == Phase.IDLE:
+				return
 			if _stream_done:
 				_finalize_response()
 				return
@@ -193,6 +195,10 @@ func _consume_sse_lines() -> void:
 			return
 		var parsed: Variant = JSON.parse_string(data_str)
 		if parsed is Dictionary:
+			var inline_err := _extract_error_message(parsed)
+			if not inline_err.is_empty():
+				_fail_and_reset("SSE_ERROR", inline_err.left(240))
+				return
 			var token := _extract_delta_token(parsed)
 			if not token.is_empty():
 				_accumulated_text += token
@@ -204,6 +210,8 @@ func _finalize_response() -> void:
 		if not _raw_buffer.is_empty():
 			_raw_buffer.append(10)
 			_consume_sse_lines()
+			if _phase == Phase.IDLE:
+				return
 		if not _stream_done and _accumulated_text.is_empty():
 			_fail_and_reset("PREMATURE_EOF", "SSE stream closed before receiving any data or [DONE]")
 			return
@@ -219,6 +227,10 @@ func _finalize_response() -> void:
 
 	var parsed: Variant = JSON.parse_string(body_text)
 	if parsed is Dictionary:
+		var body_err := _extract_error_message(parsed)
+		if not body_err.is_empty():
+			_fail_and_reset("API_ERROR", body_err.left(240))
+			return
 		var content := _extract_non_stream_content(parsed)
 		if not content.is_empty():
 			_accumulated_text = content
@@ -242,6 +254,30 @@ func _reset_idle() -> void:
 	_raw_buffer = PackedByteArray()
 	_stream_done = false
 	set_process(false)
+
+
+static func _extract_error_message(payload: Dictionary) -> String:
+	if not payload.has("error"):
+		return ""
+	var err_val: Variant = payload.get("error", null)
+	if err_val == null or (err_val is bool and not err_val):
+		return ""
+	if err_val is Dictionary:
+		var msg := str(err_val.get("message", "")).strip_edges()
+		var raw_code: Variant = err_val.get("code", err_val.get("type", ""))
+		var code_part := ""
+		if raw_code is float and is_equal_approx(raw_code, round(raw_code)):
+			code_part = str(int(raw_code))
+		elif raw_code != null:
+			code_part = str(raw_code).strip_edges()
+		if not msg.is_empty() and not code_part.is_empty():
+			return "%s: %s" % [code_part, msg]
+		if not msg.is_empty():
+			return msg
+		if not code_part.is_empty():
+			return code_part
+		return JSON.stringify(err_val)
+	return str(err_val).strip_edges()
 
 
 static func _extract_delta_token(payload: Dictionary) -> String:
@@ -331,9 +367,22 @@ static func parse_url(base_url: String, append_path: String = "") -> Dictionary:
 	var full_path := base_path
 	if not append_path.is_empty():
 		var suffix := append_path if append_path.begins_with("/") else "/" + append_path
-		if full_path.ends_with("/v1") and suffix.begins_with("/v1/"):
-			suffix = suffix.substr(3)
-		full_path += suffix
+		if full_path.ends_with("/v1/chat/completions"):
+			full_path = full_path.substr(0, full_path.length() - "/chat/completions".length())
+		if full_path.ends_with("/chat/completions"):
+			var prefix := full_path.substr(0, full_path.length() - "/chat/completions".length())
+			if suffix.ends_with("/chat/completions"):
+				full_path = full_path
+			elif suffix.ends_with("/models"):
+				full_path = prefix + "/models"
+			elif suffix == "/health":
+				full_path = prefix + "/health"
+			else:
+				full_path = prefix + suffix
+		else:
+			if full_path.ends_with("/v1") and suffix.begins_with("/v1/"):
+				suffix = suffix.substr(3)
+			full_path += suffix
 	if full_path.is_empty():
 		full_path = "/"
 

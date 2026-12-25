@@ -640,6 +640,22 @@ static func unescape_shortcode_text(raw: String) -> String:
 	return out
 
 
+static func sanitize_group_id(raw: String) -> String:
+	var snake := raw.strip_edges().to_snake_case()
+	if snake.is_empty():
+		return ""
+	var out := ""
+	for i in range(snake.length()):
+		var ch := snake[i]
+		if ch in ["\"", "\\", "[", "]", "/", " ", "\t", "\n", "\r", ":", "|"]:
+			out += "_"
+		else:
+			out += ch
+	while "__" in out:
+		out = out.replace("__", "_")
+	return out.strip_edges().trim_prefix("_").trim_suffix("_")
+
+
 static func resolve_filesystem_path(raw_path: String) -> String:
 	var trimmed := raw_path.strip_edges()
 	if trimmed.is_empty():
@@ -648,6 +664,8 @@ static func resolve_filesystem_path(raw_path: String) -> String:
 		return ProjectSettings.globalize_path(trimmed)
 	if trimmed.begins_with("~/"):
 		var home := OS.get_environment("HOME")
+		if home.is_empty():
+			home = OS.get_environment("USERPROFILE")
 		if not home.is_empty():
 			return home.path_join(trimmed.trim_prefix("~/"))
 	return trimmed
@@ -690,13 +708,26 @@ static func discover_model_path(raw_path: String) -> String:
 
 static func discover_llama_server_binary(explicit_path: String = "") -> String:
 	var candidates: Array[String] = []
-	var resolved_explicit := resolve_filesystem_path(explicit_path)
+	var trimmed_explicit := explicit_path.strip_edges()
+	var resolved_explicit := resolve_filesystem_path(trimmed_explicit)
 	if not resolved_explicit.is_empty():
 		candidates.append(resolved_explicit)
 
 	var exe_dir := OS.get_executable_path().get_base_dir()
 	var user_llm_dir := ProjectSettings.globalize_path("user://dialogic_llm/bin")
 	var project_llm_dir := ProjectSettings.globalize_path("res://llm")
+
+	# In exported PCK builds, res:// files cannot be executed by OS.create_process;
+	# probe the matching external relative path beside the executable and under user://.
+	if not trimmed_explicit.is_empty():
+		var is_res_or_relative := trimmed_explicit.begins_with("res://") or (not trimmed_explicit.begins_with("user://") and not trimmed_explicit.begins_with("~/") and not trimmed_explicit.is_absolute_path())
+		if is_res_or_relative:
+			var rel_explicit := trimmed_explicit.trim_prefix("res://")
+			var file_name := rel_explicit.get_file()
+			candidates.append(exe_dir.path_join(rel_explicit))
+			if not file_name.is_empty():
+				candidates.append(exe_dir.path_join("../Resources").path_join(rel_explicit))
+				candidates.append(user_llm_dir.path_join(file_name))
 
 	match OS.get_name():
 		"Windows":
@@ -729,6 +760,8 @@ static func discover_llama_server_binary(explicit_path: String = "") -> String:
 			])
 
 	for path in candidates:
+		if path.is_empty() or path.begins_with("res://") or path.begins_with("user://"):
+			continue
 		if FileAccess.file_exists(path):
 			return path
 	return ""

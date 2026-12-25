@@ -111,11 +111,14 @@ func get_shortcode_parameters() -> Dictionary:
 
 
 func to_text() -> String:
+	var orig_group := group_id
 	var orig_key := fact_key
 	var orig_text := fact_text
+	group_id = DialogicLLMConfig.escape_shortcode_text(orig_group)
 	fact_key = DialogicLLMConfig.escape_shortcode_text(orig_key)
 	fact_text = DialogicLLMConfig.escape_shortcode_text(orig_text)
 	var serialized := super.to_text()
+	group_id = orig_group
 	fact_key = orig_key
 	fact_text = orig_text
 	return serialized
@@ -123,6 +126,7 @@ func to_text() -> String:
 
 func from_text(string: String) -> void:
 	super.from_text(string)
+	group_id = DialogicLLMConfig.unescape_shortcode_text(group_id)
 	fact_key = DialogicLLMConfig.unescape_shortcode_text(fact_key)
 	fact_text = DialogicLLMConfig.unescape_shortcode_text(fact_text)
 

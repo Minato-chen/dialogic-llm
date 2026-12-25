@@ -6,10 +6,11 @@ signal session_started(character_id: String)
 signal session_finished(reason: String)
 
 const STREAM_RENDER_INTERVAL_MS := 45
-const FAREWELL_KEYWORDS := [
-	"再见", "告辞", "先走了", "走了", "拜拜", "回头见", "下次见", "改天聊", "失陪",
-	"bye", "goodbye", "see you", "farewell", "gotta go", "leave"
+const FAREWELL_ZH_KEYWORDS := [
+	"再见", "告辞", "先走了", "我走了", "该走了", "得走了", "要走了",
+	"拜拜", "回头见", "回见", "下次见", "改天聊", "失陪", "慢走"
 ]
+const FAREWELL_EN_PATTERN := "\\b(bye|goodbye|see you|farewell|gotta go|have to leave|got to leave|i(?:'m| am) leaving)\\b"
 
 ## Saved automatically by Dialogic's subsystem state packing.
 @export var conversation_histories: Dictionary = {}
@@ -76,7 +77,9 @@ func _clear_state(clear_flag := DialogicGameHandler.ClearFlags.FULL_CLEAR) -> vo
 
 
 func _load_state(_load_flag := LoadFlags.FULL_LOAD) -> void:
-	abort_active_session("state_loaded")
+	# Do not abort active sessions here: DialogicGameHandler.load_full_state() already runs clear()
+	# before unpack_state(), and deferred layout scene.ready / ONLY_DNODES style reloads can fire
+	# after start_timeline() has already started the restored [llm_chat] event.
 	_sync_dialogic_variable()
 
 
@@ -259,7 +262,7 @@ func start_chat_session(
 	if dialogic.has_subsystem("Inputs"):
 		dialogic.Inputs.auto_skip.enabled = false
 
-	await _prepare_dialogic_stage(character)
+	await _prepare_dialogic_stage(character, my_token)
 	if not _session_active or _session_token != my_token:
 		return
 
@@ -303,7 +306,7 @@ func start_chat_session(
 
 
 func _wait_until_server_settled(session_token: int) -> void:
-	while _session_active and _session_token == session_token and get_server_state() == DialogicLLamaProcessManager.ServerState.STARTING:
+	while _session_active and _session_token == session_token and is_inside_tree() and get_server_state() == DialogicLLamaProcessManager.ServerState.STARTING:
 		await get_tree().process_frame
 
 
@@ -325,7 +328,16 @@ func abort_active_session(reason: String = "aborted") -> void:
 		session_finished.emit(reason)
 
 
-func _prepare_dialogic_stage(character: DialogicCharacter) -> void:
+func _prepare_dialogic_stage(character: DialogicCharacter, session_token: int) -> void:
+	# Wait for deferred Dialogic layout creation (e.g. Dialogic.Save.load() / load_full_state())
+	# so Text/Portraits nodes exist in the scene tree and scene.ready load_subsystems has run.
+	if dialogic.has_subsystem("Styles") and dialogic.Styles.has_active_layout_node():
+		var layout: Node = dialogic.Styles.get_layout_node()
+		while _session_active and _session_token == session_token and is_inside_tree() and is_instance_valid(layout) and not layout.is_node_ready():
+			await get_tree().process_frame
+		if not _session_active or _session_token != session_token:
+			return
+
 	if dialogic.has_subsystem("Portraits"):
 		if character != null:
 			dialogic.Portraits.change_speaker(character)
@@ -333,7 +345,7 @@ func _prepare_dialogic_stage(character: DialogicCharacter) -> void:
 			dialogic.Portraits.change_speaker(null)
 
 	if dialogic.has_subsystem("Text"):
-		dialogic.Text.update_name_label(character)
+		dialogic.Text.update_name_label(character, true)
 		await dialogic.Text.show_textbox(true)
 
 
@@ -532,7 +544,7 @@ func _on_http_failed(error_code: String, message: String) -> void:
 	if not _session_active:
 		return
 	push_warning("[DialogicLLM] Request failed (%s): %s" % [error_code, message])
-	process_manager.report_runtime_failure(message)
+	process_manager.report_runtime_failure(message, error_code)
 	_handle_mid_session_fallback("连接中断（%s）" % error_code)
 
 
@@ -576,17 +588,24 @@ func _sync_dialogic_variable() -> void:
 
 func _ensure_input_bar() -> CanvasLayer:
 	if _input_bar == null or not is_instance_valid(_input_bar):
-		var scene: PackedScene = null
+		var inst: Node = null
 		if config != null and not config.input_bar_scene_path.strip_edges().is_empty():
 			var custom_path := config.input_bar_scene_path.strip_edges()
 			if ResourceLoader.exists(custom_path):
 				var loaded: Resource = load(custom_path)
 				if loaded is PackedScene:
-					scene = loaded as PackedScene
-		if scene == null:
+					var candidate := (loaded as PackedScene).instantiate()
+					if candidate is CanvasLayer and candidate.has_signal("message_submitted") and candidate.has_signal("leave_requested"):
+						inst = candidate
+					else:
+						push_warning("[DialogicLLM] Custom input_bar_scene_path must have a CanvasLayer root with message_submitted/leave_requested signals: " + custom_path)
+						if candidate != null:
+							candidate.free()
+		if inst == null:
 			var input_bar_path: String = (get_script() as Script).resource_path.get_base_dir().path_join("ui/llm_chat_input_bar.tscn")
-			scene = load(input_bar_path)
-		_input_bar = scene.instantiate()
+			var default_scene: PackedScene = load(input_bar_path)
+			inst = default_scene.instantiate()
+		_input_bar = inst as CanvasLayer
 		add_child(_input_bar)
 		_input_bar.message_submitted.connect(_on_input_bar_message_submitted)
 		_input_bar.leave_requested.connect(_on_input_bar_leave_requested)
@@ -679,10 +698,12 @@ static func _extract_npc_profile(character: DialogicCharacter) -> Dictionary:
 
 static func _looks_like_farewell(user_text: String) -> bool:
 	var lower := user_text.to_lower()
-	for kw in FAREWELL_KEYWORDS:
+	for kw in FAREWELL_ZH_KEYWORDS:
 		if kw in lower:
 			return true
-	return false
+	var re := RegEx.new()
+	re.compile(FAREWELL_EN_PATTERN)
+	return re.search(lower) != null
 
 
 static func escape_bbcode(text: String) -> String:

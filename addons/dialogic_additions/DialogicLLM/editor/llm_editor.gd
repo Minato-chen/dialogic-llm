@@ -104,6 +104,8 @@ var _all_characters: Array[Dictionary] = []
 var _selected_character_path: String = ""
 var _npc_group_option_ids: PackedStringArray = PackedStringArray()
 var _loading: bool = false
+var _global_dirty: bool = false
+var _group_dirty: bool = false
 var _char_dirty: bool = false
 var _rebuilding_tree: bool = false
 var _collapsed_folders: Dictionary = {}
@@ -230,6 +232,18 @@ func _ready() -> void:
 
 	# Layer 1 / 2 / 3 actions
 	_reset_global_btn.pressed.connect(_on_reset_global_pressed)
+	_global_block_editor.changed.connect(func():
+		if not _loading:
+			_global_dirty = true
+	)
+	_group_block_editor.changed.connect(func():
+		if not _loading:
+			_group_dirty = true
+	)
+	_group_name_edit.text_changed.connect(func(_t: String):
+		if not _loading:
+			_group_dirty = true
+	)
 	_save_group_btn.pressed.connect(_save_selected_group)
 	_delete_group_btn.pressed.connect(_delete_selected_group)
 
@@ -386,11 +400,11 @@ func _on_open_in_character_editor_pressed() -> void:
 
 func _close() -> void:
 	_stop_sandbox_server()
-	_save_all()
+	_save_dirty_changes()
 
 
 func _save() -> void:
-	_save_all()
+	_save_dirty_changes()
 
 
 #region LOAD & SAVE
@@ -435,10 +449,60 @@ func _load_all() -> void:
 		_config.default_farewell_text
 	)
 	_loading = false
+	_global_dirty = false
+	_group_dirty = false
+	_char_dirty = false
 
 	_refresh_characters()
 	_rebuild_nav_tree()
 	_update_status_summary()
+
+
+func _has_unsaved_global_changes() -> bool:
+	if _config == null:
+		return false
+	if _global_dirty:
+		return true
+	var ui_block := _global_block_editor.get_block()
+	var cfg_block := _config.get_global_block()
+	return (
+		str(ui_block.get("prompt_text", "")) != str(cfg_block.get("prompt_text", ""))
+		or str(ui_block.get("farewell_text", "")).strip_edges() != str(cfg_block.get("farewell_text", "")).strip_edges()
+		or ui_block.get("entries", []) != cfg_block.get("entries", [])
+	)
+
+
+func _has_unsaved_group_changes() -> bool:
+	if _config == null or _selected_group_id.is_empty() or not _config.character_groups.has(_selected_group_id):
+		return false
+	if _group_dirty:
+		return true
+	var ui_block := _group_block_editor.get_block()
+	var saved := DialogicLLMConfig.normalize_group_block(_selected_group_id, _config.character_groups[_selected_group_id])
+	var ui_name := _group_name_edit.text.strip_edges()
+	if ui_name.is_empty():
+		ui_name = _selected_group_id
+	return (
+		ui_name != str(saved.get("name", ""))
+		or str(ui_block.get("prompt_text", "")).strip_edges() != str(saved.get("prompt_text", ""))
+		or str(ui_block.get("farewell_text", "")).strip_edges() != str(saved.get("farewell_text", ""))
+		or DialogicLLMConfig.normalize_entries(ui_block.get("entries", [])) != saved.get("entries", [])
+	)
+
+
+func _save_dirty_changes() -> void:
+	if _loading or _config == null:
+		return
+	var config_dirty := false
+	if _view_mode == ViewMode.GROUP and _has_unsaved_group_changes():
+		_write_group_ui_into_config()
+		config_dirty = true
+	if _has_unsaved_global_changes():
+		config_dirty = true
+	if config_dirty:
+		_save_config_from_ui()
+	if _view_mode == ViewMode.CHARACTER and _char_dirty and not _selected_character_path.is_empty():
+		_save_selected_character(false)
 
 
 func _save_config_from_ui() -> void:
@@ -473,6 +537,9 @@ func _save_config_from_ui() -> void:
 	var save_error := _config.save_to_project_settings()
 	if save_error != OK:
 		push_error("Could not save DialogicLLM settings: %s" % error_string(save_error))
+	else:
+		_global_dirty = false
+		_group_dirty = false
 	_update_status_summary()
 
 
@@ -508,10 +575,10 @@ func _format_brief_status() -> String:
 ################################################################################
 
 func _switch_view(mode: ViewMode) -> void:
-	if _view_mode == ViewMode.GROUP and not _selected_group_id.is_empty():
+	if _view_mode == ViewMode.GROUP and _has_unsaved_group_changes():
 		_write_group_ui_into_config()
 		_save_config_from_ui()
-	elif _view_mode == ViewMode.GLOBAL and _config != null:
+	elif _view_mode == ViewMode.GLOBAL and _has_unsaved_global_changes():
 		_save_config_from_ui()
 	elif _view_mode == ViewMode.CHARACTER and _char_dirty and not _selected_character_path.is_empty():
 		_save_selected_character(false)
@@ -711,6 +778,8 @@ func _drop_tree_data(at_position: Vector2, data: Variant) -> void:
 func _move_character_to_group(char_path: String, target_group_id: String) -> void:
 	if char_path.is_empty():
 		return
+	if _view_mode == ViewMode.CHARACTER and _selected_character_path == char_path and _char_dirty:
+		_save_selected_character(false)
 	var c: DialogicCharacter = load(char_path)
 	if c == null:
 		return
@@ -786,9 +855,10 @@ func _on_new_group_pressed() -> void:
 
 
 func _on_new_group_confirmed() -> void:
-	var gid := _new_group_id_edit.text.strip_edges().to_snake_case()
+	var gid := DialogicLLMConfig.sanitize_group_id(_new_group_id_edit.text)
 	var gname := _new_group_name_edit.text.strip_edges()
 	if gid.is_empty():
+		_top_status_label.text = "分组 ID 无效，请使用字母、数字或下划线"
 		return
 	if _config.character_groups.has(gid):
 		_open_group_by_id(gid)
@@ -806,15 +876,20 @@ func _on_new_group_confirmed() -> void:
 func _open_group_by_id(group_id: String) -> void:
 	if group_id.is_empty() or not _config.character_groups.has(group_id):
 		return
+	if _view_mode == ViewMode.GROUP and _selected_group_id == group_id:
+		return
 	# Flush edits of the previously active group before overwriting _selected_group_id and UI fields.
-	if _view_mode == ViewMode.GROUP and not _selected_group_id.is_empty() and _selected_group_id != group_id:
+	if _view_mode == ViewMode.GROUP and not _selected_group_id.is_empty() and _selected_group_id != group_id and _has_unsaved_group_changes():
 		_write_group_ui_into_config()
 		_save_config_from_ui()
 	_selected_group_id = group_id
 	var gdata := DialogicLLMConfig.normalize_group_block(group_id, _config.character_groups[group_id])
+	_loading = true
 	_group_id_label.text = "ID: " + _selected_group_id
 	_group_name_edit.text = str(gdata["name"])
 	_group_block_editor.set_block(str(gdata["prompt_text"]), gdata["entries"], str(gdata["farewell_text"]))
+	_loading = false
+	_group_dirty = false
 	_update_group_members_preview(_selected_group_id)
 	_switch_view(ViewMode.GROUP)
 
@@ -1328,8 +1403,8 @@ func _on_save_as_template_confirmed() -> void:
 	_top_status_label.text = "已保存模板「%s」到 dialogic_llm/templates" % tname
 
 
-func _make_unique_template_id(display_name: String, pool: Dictionary = {}) -> String:
-	var target_pool := pool if not pool.is_empty() else (_config.templates if _config != null else {})
+func _make_unique_template_id(display_name: String, pool: Variant = null) -> String:
+	var target_pool: Dictionary = pool if pool is Dictionary else (_config.templates if _config != null else {})
 	var base := display_name.to_snake_case()
 	if base.is_empty():
 		base = "tpl_%d" % Time.get_unix_time_from_system()
@@ -1571,7 +1646,7 @@ func _on_model_file_selected(path: String) -> void:
 		_model_edit.text = "res://" + path.trim_prefix(project_root)
 	else:
 		_model_edit.text = path
-	_save_config_from_ui()
+	_update_status_summary()
 
 
 func _ensure_sandbox_nodes() -> void:

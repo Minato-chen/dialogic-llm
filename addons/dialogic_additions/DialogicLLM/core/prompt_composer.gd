@@ -40,6 +40,10 @@ static func compose_system_prompt(
 	var npc_text := _resolve_text(str(norm_npc.get("prompt_text", "")), var_resolver)
 	var npc_entries := _resolve_entries(norm_npc.get("entries", []), var_resolver)
 
+	var resolved_world_facts := _resolve_fact_dict(world_facts, var_resolver)
+	var resolved_group_facts := _resolve_fact_dict(group_facts, var_resolver)
+	var resolved_char_facts := _resolve_fact_dict(character_facts, var_resolver)
+
 	# Determine which layer owns the final value for each entry key (higher layers override lower layers).
 	# Layer ids: "global", "group:<idx>", "npc", "dyn_world", "dyn_group", "dyn_char"
 	var key_owner: Dictionary = {}
@@ -47,9 +51,9 @@ static func compose_system_prompt(
 	for i in range(resolved_groups.size()):
 		_register_entry_owners(key_owner, resolved_groups[i]["entries"], "group:%d" % i)
 	_register_entry_owners(key_owner, npc_entries, "npc")
-	_register_dict_owners(key_owner, world_facts, "dyn_world")
-	_register_dict_owners(key_owner, group_facts, "dyn_group")
-	_register_dict_owners(key_owner, character_facts, "dyn_char")
+	_register_dict_owners(key_owner, resolved_world_facts, "dyn_world")
+	_register_dict_owners(key_owner, resolved_group_facts, "dyn_group")
+	_register_dict_owners(key_owner, resolved_char_facts, "dyn_char")
 
 	var sections: PackedStringArray = PackedStringArray()
 
@@ -85,15 +89,15 @@ static func compose_system_prompt(
 		sections.append(char_section + "\n" + portrait_line)
 
 	# Dynamic Facts (World -> Group -> Character)
-	var dyn_world := _format_owned_facts("【世界近期事件】", world_facts, key_owner, "dyn_world", var_resolver)
+	var dyn_world := _format_owned_facts("【世界近期事件】", resolved_world_facts, key_owner, "dyn_world")
 	if not dyn_world.is_empty():
 		sections.append(dyn_world)
 
-	var dyn_group := _format_owned_facts("【分组近期动态】", group_facts, key_owner, "dyn_group", var_resolver)
+	var dyn_group := _format_owned_facts("【分组近期动态】", resolved_group_facts, key_owner, "dyn_group")
 	if not dyn_group.is_empty():
 		sections.append(dyn_group)
 
-	var dyn_char := _format_owned_facts("【角色近期经历】", character_facts, key_owner, "dyn_char", var_resolver)
+	var dyn_char := _format_owned_facts("【角色近期经历】", resolved_char_facts, key_owner, "dyn_char")
 	if not dyn_char.is_empty():
 		sections.append(dyn_char)
 
@@ -221,6 +225,16 @@ static func _resolve_entries(entries: Array, resolver: Callable) -> Array:
 	return out
 
 
+static func _resolve_fact_dict(facts: Dictionary, resolver: Callable) -> Dictionary:
+	var out: Dictionary = {}
+	for raw_k in facts.keys():
+		var k := str(raw_k).strip_edges()
+		var v := _resolve_text(str(facts[raw_k]), resolver)
+		if not k.is_empty() and not v.is_empty():
+			out[k] = v
+	return out
+
+
 static func _register_entry_owners(owners: Dictionary, entries: Array, layer_id: String) -> void:
 	for item in entries:
 		if item is Dictionary:
@@ -277,7 +291,7 @@ static func _format_layer_block(header: String, prompt_text: String, entries: Ar
 	return "\n".join(lines)
 
 
-static func _format_owned_facts(title: String, facts: Dictionary, owners: Dictionary, layer_id: String, resolver: Callable) -> String:
+static func _format_owned_facts(title: String, facts: Dictionary, owners: Dictionary, layer_id: String) -> String:
 	if facts.is_empty():
 		return ""
 	var keys := facts.keys()
@@ -287,7 +301,7 @@ static func _format_owned_facts(title: String, facts: Dictionary, owners: Dictio
 		var k := str(raw_k).strip_edges()
 		if owners.get(k, "") != layer_id:
 			continue
-		var v := _resolve_text(str(facts[raw_k]), resolver)
+		var v := str(facts[raw_k]).strip_edges()
 		if not v.is_empty():
 			lines.append("- %s：%s" % [k, v])
 	if lines.is_empty():
